@@ -23,8 +23,22 @@ Parametri URL:
 - `?tipo=3d` / `?tipo=web` — solo progetti 3D o solo siti
 - `?mondo=island|space|ocean|track` — un mondo 3D specifico
 
-Al primo tasto va a schermo intero (su Chrome blocca anche Esc: tienilo premuto per uscire)
-e chiede conferma prima di chiudere la scheda. 🔊 in alto a destra attiva/disattiva i suoni.
+## A prova di bimba (2 anni)
+
+Pensata per input completamente casuali: non c'è **niente** da cliccare con precisione.
+Ogni tasto, click o tocco va bene, ovunque. Le finestre non si trascinano e non si chiudono,
+non ci sono pulsanti, e la pagina ignora rotellina, zoom, tasto destro, click centrale,
+swipe "indietro" del trackpad e la maggior parte delle scorciatoie. Un tasto tenuto premuto
+conta poco, così non "scappa" avanti.
+
+Per il genitore:
+- al primo tasto va a schermo intero; su Chrome blocca anche Esc (**tieni premuto Esc** per uscire);
+- chiudendo la scheda chiede conferma;
+- suoni spenti: `?suoni=no`.
+
+Le scorciatoie di sistema (Cmd+Q, Cmd+Tab, Alt+F4…) un browser non le può bloccare.
+Per stare tranquilli: Chrome in modalità kiosk (`--kiosk <url>`), oppure su iPad
+*Accesso Guidato* (funziona anche col touch).
 
 ## Sviluppo
 
