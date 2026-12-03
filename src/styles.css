@@ -10,10 +10,12 @@
   --mono: "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
 }
 * { box-sizing: border-box; }
-html, body, #root { margin: 0; height: 100%; overflow: hidden; }
+html, body, #root { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; touch-action: none; }
 body {
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   background: #1c1240;
 }
@@ -33,7 +35,6 @@ body {
   color: #fff; font-size: 13px; display: flex; align-items: center; padding: 0 14px; gap: 18px;
 }
 .menubar .sp { flex: 1; }
-.menubar .mute { cursor: pointer; }
 .xp { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .xpbar { width: 90px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.2); overflow: hidden; }
 .xpbar i { display: block; height: 100%; background: linear-gradient(90deg, #ffd43b, #ff922b); border-radius: 4px; }
@@ -45,9 +46,8 @@ body {
 }
 .titlebar {
   height: 34px; flex: none; display: flex; align-items: center; padding: 0 12px; gap: 8px;
-  background: #2d2d2d; color: #bbb; font-size: 12.5px; position: relative; cursor: grab; touch-action: none;
+  background: #2d2d2d; color: #bbb; font-size: 12.5px; position: relative;
 }
-.titlebar:active { cursor: grabbing; }
 .lights { display: flex; gap: 8px; z-index: 1; }
 .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
 .lights i:nth-child(1) { background: #ff5f57; }
@@ -112,7 +112,7 @@ code.ic { color: var(--purple); font-family: inherit; }
 .browser { background: #fff; }
 .browser .titlebar { background: #e8e8ec; color: #444; }
 .browser .tab { background: #fff; border-radius: 8px 8px 0 0; padding: 6px 14px; margin-left: 10px; align-self: flex-end; max-width: 60%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.browser .close { margin-left: auto; cursor: pointer; font-size: 15px; padding: 0 4px; }
+.browser .close { margin-left: auto; font-size: 15px; padding: 0 4px; }
 .urlbar { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #fff; border-bottom: 1px solid #ddd; font-size: 13px; color: #666; }
 .urlbar .url { flex: 1; background: #f0f0f4; border-radius: 14px; padding: 4px 12px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .urlbar .lock { color: var(--green); }

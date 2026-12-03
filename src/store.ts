@@ -47,8 +47,6 @@ interface State {
   toasts: Toast[];
   xp: number;
   levelUp: number | null; // level index to celebrate
-  focus: "term" | "browser";
-  muted: boolean;
   dock: string | null; // app icon currently bouncing
 
   push: (l: NewLine) => number;
@@ -75,8 +73,6 @@ export const useStore = create<State>((set) => ({
   toasts: [],
   xp: 0,
   levelUp: null,
-  focus: "term",
-  muted: false,
   dock: null,
 
   push: (l) => {

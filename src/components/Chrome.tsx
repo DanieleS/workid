@@ -2,13 +2,12 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { LEVELS } from "../content";
 import { onPoke } from "../input";
-import { sound } from "../sound";
+import { muted } from "../sound";
 import { levelOf, levelProgress, useStore } from "../store";
 
 /* ---------- top menu bar with XP ---------- */
 export function MenuBar() {
   const xp = useStore((s) => s.xp);
-  const muted = useStore((s) => s.muted);
   const [now, setNow] = useState(new Date());
   useEffect(() => {
     const iv = setInterval(() => setNow(new Date()), 10000);
@@ -25,13 +24,7 @@ export function MenuBar() {
         ⭐ Liv. {lvl + 1} · {LEVELS[lvl]}
         <span className="xpbar"><motion.i animate={{ width: `${pct}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} /></span>
       </span>
-      <span
-        className="mute"
-        data-noclick
-        onPointerDown={(e) => { e.stopPropagation(); sound.toggle(); useStore.getState().set({ muted: !muted }); }}
-      >
-        {muted ? "🔇" : "🔊"}
-      </span>
+      <span>{muted ? "🔇" : "🔊"}</span>
       <span>
         {now.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" })}{"  "}
         {now.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}

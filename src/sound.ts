@@ -1,7 +1,8 @@
 import { rand } from "./util";
 
 let ac: AudioContext | null = null;
-let muted = false;
+// Sound can only be turned off from the URL (?suoni=no): no button a toddler could hit.
+export const muted = new URLSearchParams(location.search).get("suoni") === "no";
 
 function blip(freq: number, dur: number, type: OscillatorType, vol: number, when = 0) {
   if (muted) return;
@@ -38,5 +39,4 @@ export const sound = {
   },
   fanfare: () => [523, 659, 784, 1046].forEach((f, i) => blip(f, i === 3 ? 0.6 : 0.18, "triangle", 0.12, i * 0.13)),
   error: () => blip(180, 0.3, "sawtooth", 0.05),
-  toggle: () => (muted = !muted),
 };

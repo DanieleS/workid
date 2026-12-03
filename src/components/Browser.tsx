@@ -5,7 +5,7 @@ import { Scene3D } from "./Scene3D";
 import { Site } from "./Site";
 import { Window } from "./Window";
 
-export function Browser({ b, z, onFocus, onClose }: { b: B; z: number; onFocus: () => void; onClose: () => void }) {
+export function Browser({ b }: { b: B }) {
   // Random size/position each time the window opens.
   const pos = useMemo(() => {
     const w = Math.min(640, Math.max(420, innerWidth * 0.42));
@@ -31,13 +31,11 @@ export function Browser({ b, z, onFocus, onClose }: { b: B; z: number; onFocus: 
     <Window
       className="browser"
       style={pos}
-      z={z}
-      onFocus={onFocus}
-      onClose={onClose}
+      z={30}
       titlebar={
         <>
           <div className="tab">{b.hero} {b.title}</div>
-          <span className="close" data-noclick onPointerDown={(e) => { e.stopPropagation(); onClose(); }}>✕</span>
+          <span className="close">✕</span>
         </>
       }
     >

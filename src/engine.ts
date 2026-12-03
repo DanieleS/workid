@@ -170,7 +170,6 @@ function openPreview(path = "/") {
   const hero = cur.kind === "web" ? P.site.hero : Q.world.hero;
   store().set({
     browser: { url, title, hero, view, rev: (prev?.rev ?? 0) + 1 },
-    focus: "browser",
     dock: "browser",
   });
   sound.pop();

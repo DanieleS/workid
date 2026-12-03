@@ -171,11 +171,11 @@ function InputBox() {
   );
 }
 
-export function Terminal({ z, onFocus }: { z: number; onFocus: () => void }) {
+export function Terminal() {
   const lines = useStore((s) => s.lines);
   const title = useStore((s) => s.title);
   return (
-    <Window className="term" z={z} onFocus={onFocus} titlebar={<div className="t">{title}</div>}>
+    <Window className="term" z={20} titlebar={<div className="t">{title}</div>}>
       <div className="screen">
         <div className="log">
           {lines.map((l) => (
