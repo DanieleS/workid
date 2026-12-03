@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work ID</title>
+<style>
+  :root {
+    --term-bg: #1e1e1e;
+    --term-fg: #e6e6e6;
+    --dim: #8a8a8a;
+    --orange: #d97757;
+    --green: #4ec66f;
+    --red: #e5534b;
+    --blue: #79b8ff;
+    --purple: #b392f0;
+    --diff-add: #1f3d2a;
+    --diff-del: #4a2228;
+    --mono: "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    user-select: none; -webkit-user-select: none;
+    cursor: default;
+  }
+  body {
+    background:
+      radial-gradient(1200px 700px at 15% 10%, #6b4bd8 0%, transparent 60%),
+      radial-gradient(900px 700px at 90% 90%, #e0735a 0%, transparent 60%),
+      linear-gradient(135deg, #2b1f5c, #5a2a4f);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+
+  /* ---------- menu bar ---------- */
+  #menubar {
+    position: fixed; top: 0; left: 0; right: 0; height: 26px;
+    background: rgba(20, 20, 30, .55); backdrop-filter: blur(12px);
+    color: #fff; font-size: 13px; display: flex; align-items: center;
+    padding: 0 14px; gap: 18px; z-index: 5;
+  }
+  #menubar b { font-weight: 600; }
+  #menubar .sp { flex: 1; }
+  #mute { cursor: pointer; opacity: .85; }
+
+  /* ---------- window chrome ---------- */
+  .win {
+    position: absolute; border-radius: 12px; overflow: hidden;
+    box-shadow: 0 30px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.08);
+    display: flex; flex-direction: column;
+  }
+  .titlebar {
+    height: 34px; flex: none; display: flex; align-items: center;
+    padding: 0 12px; gap: 8px; background: #2d2d2d; color: #bbb;
+    font-size: 12.5px; position: relative;
+  }
+  .lights { display: flex; gap: 8px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+  .lights i:nth-child(1) { background: #ff5f57; }
+  .lights i:nth-child(2) { background: #febc2e; }
+  .lights i:nth-child(3) { background: #28c840; }
+  .titlebar .t { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; }
+
+  /* ---------- terminal ---------- */
+  #term {
+    left: 4vw; top: 46px; width: 64vw; height: calc(100vh - 70px);
+    background: var(--term-bg); z-index: 10; min-width: 560px;
+  }
+  #screen {
+    flex: 1; overflow: hidden; padding: 14px 18px 6px;
+    font-family: var(--mono); font-size: 14.5px; line-height: 1.5;
+    color: var(--term-fg); display: flex; flex-direction: column;
+  }
+  #log { flex: 1; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; }
+  #log > * { flex: none; }
+  .ln { white-space: pre-wrap; word-break: break-word; }
+  .gap { height: .75em; }
+  .dim { color: var(--dim); }
+  .orange { color: var(--orange); }
+  .green { color: var(--green); }
+  .red { color: var(--red); }
+  .blue { color: var(--blue); }
+  .purple { color: var(--purple); }
+  .bold { font-weight: 700; }
+  code.ic { color: var(--purple); font-family: inherit; }
+
+  .welcome {
+    border: 1px solid var(--orange); border-radius: 8px;
+    padding: 10px 16px; margin: 4px 0 10px; max-width: 640px;
+  }
+  .welcome .h { color: var(--term-fg); }
+  .welcome .h b { color: var(--orange); }
+
+  .user-msg { color: var(--dim); }
+  .user-msg::before { content: "> "; }
+
+  .bullet { display: flex; gap: 0; }
+  .bullet .dot { width: 2ch; flex: none; }
+  .bullet .body { flex: 1; white-space: pre-wrap; word-break: break-word; }
+  .dot.run { color: var(--dim); animation: blink .8s steps(2) infinite; }
+  .dot.ok { color: var(--green); }
+  .dot.err { color: var(--red); }
+  .tool-name { font-weight: 700; }
+  .res { display: flex; }
+  .res .elbow { width: 5ch; flex: none; color: var(--dim); padding-left: 2ch; }
+  .res .body { flex: 1; white-space: pre-wrap; color: var(--dim); }
+
+  .diff { margin-left: 5ch; font-size: 13.5px; }
+  .diff .row { display: flex; white-space: pre; }
+  .diff .no { width: 5ch; text-align: right; padding-right: 1ch; color: var(--dim); flex: none; }
+  .diff .sg { width: 2ch; flex: none; }
+  .diff .add { background: var(--diff-add); }
+  .diff .del { background: var(--diff-del); }
+  .diff .add .sg { color: var(--green); }
+  .diff .del .sg { color: var(--red); }
+
+  .todos .it.done { color: var(--dim); text-decoration: line-through; }
+  .todos .it.now { color: var(--term-fg); font-weight: 700; }
+
+  .perm {
+    border: 1px solid var(--blue); border-radius: 8px; padding: 8px 14px;
+    margin: 6px 0; max-width: 680px;
+  }
+  .perm .opt { padding-left: 2ch; }
+  .perm .opt.sel { color: var(--blue); padding-left: 0; }
+  .perm .opt.sel::before { content: "❯ "; }
+
+  #spinner { color: var(--orange); min-height: 1.5em; margin-top: 4px; }
+  #spinner .sym { display: inline-block; width: 2ch; }
+  #spinner .meta { color: var(--dim); }
+
+  #inputbox {
+    border: 1px solid #555; border-radius: 8px; padding: 6px 12px;
+    margin-top: 8px; min-height: 2.2em; display: flex; flex: none;
+  }
+  #inputbox.active { border-color: #888; }
+  #inputbox .pr { color: var(--dim); width: 2ch; flex: none; }
+  #input { white-space: pre-wrap; word-break: break-word; }
+  #placeholder { color: #666; }
+  .cursor {
+    display: inline-block; width: .6em; height: 1.15em; background: var(--term-fg);
+    vertical-align: text-bottom; animation: blink 1s steps(2) infinite;
+  }
+  #statusline {
+    display: flex; justify-content: space-between; color: var(--dim);
+    font-size: 12.5px; padding: 4px 2px 8px; flex: none;
+  }
+  #enterhint { color: var(--orange); visibility: hidden; }
+  #enterhint.on { visibility: visible; animation: pulse 1s ease-in-out infinite; }
+
+  @keyframes blink { 50% { opacity: 0; } }
+  @keyframes pulse { 50% { opacity: .35; } }
+
+  /* ---------- browser popup ---------- */
+  .browser { background: #fff; z-index: 20; animation: pop .35s cubic-bezier(.2,1.4,.4,1); }
+  .browser.closing { animation: unpop .25s ease-in forwards; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+  @keyframes unpop { to { transform: scale(.6); opacity: 0; } }
+  .browser .titlebar { background: #e8e8ec; color: #444; cursor: grab; }
+  .browser .tab {
+    background: #fff; border-radius: 8px 8px 0 0; padding: 6px 14px; margin-left: 10px;
+    align-self: flex-end; max-width: 60%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  }
+  .browser .close { margin-left: auto; cursor: pointer; font-size: 15px; padding: 0 4px; }
+  .urlbar {
+    flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 10px;
+    background: #fff; border-bottom: 1px solid #ddd; font-size: 13px; color: #666;
+  }
+  .urlbar .url { flex: 1; background: #f0f0f4; border-radius: 14px; padding: 4px 12px; color: #333; }
+  .viewport { flex: 1; overflow: hidden; position: relative; background: #fff; display: flex; flex-direction: column; }
+
+  /* ---------- generated site ---------- */
+  .site {
+    flex: 1; display: flex; flex-direction: column; background: var(--bg); color: var(--fg);
+    font-family: var(--font); font-size: 14px; position: relative; overflow: hidden;
+    transition: background .5s, color .5s;
+  }
+  .site .sec { animation: secin .45s ease-out both; }
+  @keyframes secin { from { opacity: 0; transform: translateY(14px); } }
+  .site nav { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; font-weight: 800; }
+  .site nav .links span { margin-left: 14px; font-weight: 500; opacity: .7; font-size: 13px; }
+  .site .hero {
+    padding: 34px 22px 38px; text-align: center; color: #fff; position: relative;
+    background: linear-gradient(135deg, var(--p), var(--a));
+  }
+  .site .hero .big { font-size: 68px; line-height: 1.1; display: inline-block; }
+  .site h1 { font-size: 28px; margin: 8px 0 6px; }
+  .site h2 { font-size: 19px; margin: 0 0 12px; }
+  .site .tag { opacity: .9; margin-bottom: 16px; }
+  .site .btn {
+    display: inline-block; padding: 9px 20px; border-radius: var(--r); font-weight: 700;
+    background: var(--p); color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.15);
+  }
+  .site .hero .btn { background: #fff; color: var(--p); }
+  .site .pad { padding: 20px 18px; }
+  .site .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
+  .site .card { background: var(--card); border-radius: var(--r); padding: 14px 10px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  .site .card .e { font-size: 40px; }
+  .site .card .n { font-weight: 700; margin: 6px 0 2px; font-size: 13px; }
+  .site .price { color: var(--p); font-weight: 800; }
+  .site .feat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .site .feat .card { text-align: left; }
+  .site .feat .e { font-size: 28px; }
+  .site footer { margin-top: auto; padding: 18px; text-align: center; opacity: .6; font-size: 12px; }
+  .site .banner { margin: 14px 18px; border-radius: var(--r); padding: 18px; color: #fff; background: linear-gradient(90deg, var(--p), var(--a)); display: flex; align-items: center; gap: 14px; }
+  .site .banner .big { font-size: 44px; }
+  .site .dash { display: grid; grid-template-columns: 150px 1fr; flex: 1; }
+  .site .side { background: var(--p); color: #fff; padding: 16px 12px; }
+  .site .side div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 7px 8px; border-radius: 8px; font-size: 13px; margin-bottom: 4px; }
+  .site .side div.on { background: rgba(255,255,255,.22); font-weight: 700; }
+  .site .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .site .stat .v { font-size: 22px; font-weight: 800; color: var(--p); }
+  .site .stat .l { font-size: 12px; opacity: .7; }
+  .site .chart { display: flex; align-items: flex-end; gap: 8px; height: 130px; padding: 12px; }
+  .site .chart i { flex: 1; border-radius: 6px 6px 0 0; background: linear-gradient(var(--a), var(--p)); display: block; animation: grow .8s ease-out both; transform-origin: bottom; }
+  @keyframes grow { from { transform: scaleY(0); } }
+  .site table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .site td { padding: 6px 8px; border-bottom: 1px solid rgba(128,128,128,.2); }
+  .site .post { display: flex; gap: 14px; align-items: center; background: var(--card); border-radius: var(--r); padding: 12px; margin-bottom: 12px; }
+  .site .post .thumb { width: 70px; height: 70px; border-radius: var(--r); background: linear-gradient(135deg, var(--p), var(--a)); display: grid; place-items: center; font-size: 36px; flex: none; }
+  .site .post .d { font-size: 12px; opacity: .6; }
+  .site .bounce { animation: bounce 1s ease-in-out infinite; }
+  @keyframes bounce { 50% { transform: translateY(-16px) rotate(-6deg); } }
+  .site .spark { position: absolute; pointer-events: none; animation: twinkle 1.6s ease-in-out infinite; }
+  @keyframes twinkle { 50% { opacity: .1; transform: scale(.5) rotate(40deg); } }
+
+  /* ---------- start overlay ---------- */
+  #start {
+    position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+    background: rgba(15, 10, 30, .75); backdrop-filter: blur(6px); color: #fff; text-align: center;
+  }
+  #start .big { font-size: 110px; animation: bounce2 1.4s ease-in-out infinite; }
+  @keyframes bounce2 { 50% { transform: translateY(-18px); } }
+  #start h1 { font-size: 38px; margin: 10px 0; }
+  #start p { opacity: .8; font-size: 18px; }
+  #start kbd { background: #fff; color: #333; border-radius: 6px; padding: 2px 10px; box-shadow: 0 3px 0 #aaa; font-family: var(--mono); }
+</style>
+</head>
+<body>
+
+<div id="menubar">
+  <b>Terminale</b><span>File</span><span>Modifica</span><span>Vista</span><span>Finestra</span>
+  <span class="sp"></span>
+  <span id="mute" title="Suoni">🔊</span>
+  <span id="clock"></span>
+</div>
+
+<div id="term" class="win">
+  <div class="titlebar"><div class="lights"><i></i><i></i><i></i></div><div class="t" id="termtitle">claude</div></div>
+  <div id="screen">
+    <div id="log"></div>
+    <div id="spinner"></div>
+    <div id="inputbox"><span class="pr">&gt;</span><span><span id="input"></span><span class="cursor"></span><span id="placeholder"></span></span></div>
+    <div id="statusline"><span>? for shortcuts</span><span id="enterhint">premi un tasto per inviare ↵</span><span id="mode"></span></div>
+  </div>
+</div>
+
+<div id="start">
+  <div>
+    <div class="big">👩‍💻</div>
+    <h1 id="hello">Pronta a lavorare?</h1>
+    <p>Premi un tasto qualsiasi <kbd>⌨</kbd> o clicca 🖱️</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* =========================================================
+   Utilities
+   ========================================================= */
+const $ = (s) => document.querySelector(s);
+const rand = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const chance = (p) => Math.random() < p;
+const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rand(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmt = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, '<code class="ic">$1</code>');
+const slugify = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const hex = () => Math.random().toString(16).slice(2, 9);
+
+const params = new URLSearchParams(location.search);
+const KID = (params.get("nome") || "").trim();
+const USER = KID ? slugify(KID) : "piccola-dev";
+if (KID) $("#hello").textContent = `Pronta a lavorare, ${KID}?`;
+
+/* =========================================================
+   Input handling: every key or click is "work"
+   ========================================================= */
+let waiters = [];
+let boost = 0;          // speeds up automatic output while mashing
+let started = false;
+let lastInput = performance.now();
+
+function poke() {
+  lastInput = performance.now();
+  sound.click();
+  if (!started) { started = true; begin(); return; }
+  goFullscreen();
+  if (waiters.length) { const w = waiters; waiters = []; w.forEach((f) => f()); }
+  else boost = Math.min(boost + 2.5, 14);
+}
+const waitKey = () => new Promise((r) => waiters.push(r));
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "F11" || e.key === "F12") return;
+  e.preventDefault();
+  poke();
+});
+window.addEventListener("pointerdown", (e) => {
+  if (e.target.closest("[data-noclick]")) return;
+  poke();
+});
+window.addEventListener("contextmenu", (e) => e.preventDefault());
+window.addEventListener("wheel", (e) => e.preventDefault(), { passive: false });
+
+function goFullscreen() {
+  const el = document.documentElement;
+  if (document.fullscreenElement || !el.requestFullscreen) return;
+  el.requestFullscreen().then(() => {
+    if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(() => {});
+  }).catch(() => {});
+}
+
+// Sleep that runs faster while the child keeps mashing keys.
+function sleep(ms) {
+  return new Promise((resolve) => {
+    let done = 0, last = performance.now();
+    (function tick() {
+      const now = performance.now();
+      done += (now - last) * (1 + boost);
+      last = now;
+      if (done >= ms) return resolve();
+      setTimeout(tick, 16);
+    })();
+  });
+}
+setInterval(() => { boost *= 0.85; if (boost < 0.05) boost = 0; }, 100);
+
+/* =========================================================
+   Sound
+   ========================================================= */
+const sound = (() => {
+  let ac = null, muted = false;
+  const ctx = () => (ac ||= new (window.AudioContext || window.webkitAudioContext)());
+  function blip(freq, dur, type, vol, when = 0) {
+    if (muted) return;
+    try {
+      const a = ctx(), t = a.currentTime + when;
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+    } catch (_) {}
+  }
+  return {
+    click: () => blip(rand(1400, 2600), 0.035, "square", 0.025),
+    ding: () => { blip(880, 0.25, "sine", 0.12); blip(1320, 0.4, "sine", 0.1, 0.12); },
+    pop: () => { blip(500, 0.12, "triangle", 0.12); blip(900, 0.15, "triangle", 0.08, 0.06); },
+    toggle: () => { muted = !muted; return muted; },
+  };
+})();
+const muteEl = $("#mute");
+muteEl.setAttribute("data-noclick", "");
+muteEl.addEventListener("pointerdown", () => { muteEl.textContent = sound.toggle() ? "🔇" : "🔊"; });
+
+function clock() {
+  const d = new Date();
+  $("#clock").textContent = d.toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" }) + "  " +
+    d.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+}
+clock(); setInterval(clock, 10000);
+
+/* =========================================================
+   Content: themes, stacks, palettes
+   ========================================================= */
+const THEMES = [
+  { name: "Pasticceria Unicorno", per: "la pasticceria degli unicorni", hero: "🦄", items: [["🧁","Cupcake arcobaleno"],["🍰","Torta di nuvole"],["🍪","Biscotti stellati"],["🍩","Ciambella magica"],["🥐","Cornetto glitter"],["🍭","Lecca-lecca lunare"],["🎂","Torta a 7 piani"]] },
+  { name: "Museo dei Dinosauri", per: "il museo dei dinosauri", hero: "🦖", items: [["🦕","Brontosauro"],["🦖","T-Rex"],["🦴","Osso gigante"],["🥚","Uovo di dino"],["🌋","Vulcano"],["🌿","Felce preistorica"],["🪨","Fossile misterioso"]] },
+  { name: "Agenzia Spaziale Gattini", per: "l'agenzia spaziale dei gattini", hero: "🐱", items: [["🚀","Razzo miao"],["🪐","Saturno"],["🌙","Luna di formaggio"],["👩‍🚀","Casco spaziale"],["🛸","Disco volante"],["⭐","Stella cadente"],["☄️","Cometa"]] },
+  { name: "Gelateria Arcobaleno", per: "la gelateria arcobaleno", hero: "🍦", items: [["🍦","Cono fragola"],["🍨","Coppa cioccolato"],["🍧","Granita blu"],["🍓","Gusto fragolina"],["🍫","Gusto nocciola"],["🍋","Sorbetto limone"],["🥥","Gusto cocco"]] },
+  { name: "Zoo dei Pinguini", per: "lo zoo dei pinguini", hero: "🐧", items: [["🐧","Pinguino Pino"],["🐻‍❄️","Orso polare"],["🦭","Foca Fiocco"],["🐋","Balena Bea"],["❄️","Pista di ghiaccio"],["🐟","Pesce del giorno"],["🧊","Igloo"]] },
+  { name: "Negozio di Giocattoli", per: "il negozio di giocattoli", hero: "🧸", items: [["🧸","Orsetto morbido"],["🪀","Yo-yo"],["🎈","Palloncino"],["🪁","Aquilone"],["🚂","Trenino"],["🎨","Colori magici"],["🧩","Puzzle"]] },
+  { name: "Fattoria Felice", per: "la fattoria felice", hero: "🐮", items: [["🐮","Mucca Carolina"],["🐷","Maialino Rosa"],["🐔","Gallina Gina"],["🐴","Cavallo Lampo"],["🌻","Girasole"],["🥕","Carote fresche"],["🐑","Pecorella"]] },
+  { name: "Scuola delle Fate", per: "la scuola delle fate", hero: "🧚", items: [["🪄","Bacchetta"],["✨","Polvere magica"],["🌈","Arcobaleno"],["🦋","Ali di farfalla"],["🍄","Casetta fungo"],["🌸","Fiore parlante"],["👑","Coroncina"]] },
+  { name: "Nave dei Pirati", per: "la nave dei pirati", hero: "🏴‍☠️", items: [["🦜","Pappagallo"],["⚓","Ancora"],["💰","Tesoro"],["🗺️","Mappa segreta"],["🧭","Bussola"],["🏝️","Isola"],["⛵","Veliero"]] },
+  { name: "Acquario Magico", per: "l'acquario magico", hero: "🐠", items: [["🐠","Pesce pagliaccio"],["🐙","Polpo Otto"],["🦈","Squalo gentile"],["🐢","Tartaruga"],["🐬","Delfino"],["🦀","Granchio"],["🐚","Conchiglia"]] },
+  { name: "Castello dei Draghi", per: "il castello dei draghi", hero: "🐉", items: [["🐉","Drago verde"],["🔥","Fuocherello"],["🏰","Torre alta"],["👑","Corona d'oro"],["🛡️","Scudo"],["💎","Gemma"],["🗝️","Chiave magica"]] },
+  { name: "Pizzeria Spaziale", per: "la pizzeria spaziale", hero: "🍕", items: [["🍕","Margherita"],["🧀","Quattro formaggi"],["🍅","Marinara"],["🌶️","Diavola"],["🍄","Funghetti"],["🫒","Olive"],["🥤","Bibita"]] },
+  { name: "Club dei Cagnolini", per: "il club dei cagnolini", hero: "🐶", items: [["🐶","Cucciolo"],["🦴","Ossetto"],["🎾","Pallina"],["🐕","Passeggiata"],["🛁","Bagnetto"],["🏠","Cuccia"],["🧣","Cappottino"]] },
+];
+
+const PALETTES = [
+  { p: "#ff6fb5", a: "#9b5de5" }, { p: "#4dabf7", a: "#20c997" }, { p: "#ff922b", a: "#fa5252" },
+  { p: "#7950f2", a: "#4dabf7" }, { p: "#2ec27e", a: "#94d82d" }, { p: "#f06595", a: "#ffa94d" },
+  { p: "#15aabf", a: "#5c7cfa" }, { p: "#e64980", a: "#be4bdb" },
+];
+const COLORS = [
+  ["rosa", "#ff6fb5"], ["azzurro", "#4dabf7"], ["viola", "#9b5de5"], ["verde", "#2ec27e"],
+  ["arancione", "#ff922b"], ["giallo", "#f5b800"], ["rosso", "#fa5252"], ["turchese", "#12b886"],
+];
+const FONTS = [
+  ["Comic Sans MS, Comic Neue, cursive", "Comic Sans"], ["Georgia, serif", "Georgia"],
+  ["Trebuchet MS, sans-serif", "Trebuchet"], ["system-ui, sans-serif", "Inter"],
+  ["Verdana, sans-serif", "Verdana"], ["Courier New, monospace", "Courier"],
+];
+const TAGLINES = [
+  "Il posto più magico del mondo ✨", "Fatto con tanto amore 💖", "Aperto tutti i giorni, anche a Natale!",
+  "Qui ci si diverte un sacco!", "Il preferito di mamma e papà", "Vietato annoiarsi!", "Tutto quello che ti serve, e di più",
+];
+const BUTTONS = ["Entra!", "Scopri di più", "Andiamo! 🚀", "Voglio provare", "Iniziamo", "Prenota ora"];
+
+const STACKS = [
+  { name: "React", jsx: true, files: { app: "src/App.tsx", hero: "src/components/Hero.tsx", css: "src/index.css", data: "src/data/prodotti.ts", test: "src/App.test.tsx" }, create: (s) => `npm create vite@latest ${s} -- --template react-ts`, port: 5173, ready: "VITE v6.2.1  ready in 312 ms" },
+  { name: "Vue", jsx: false, files: { app: "src/App.vue", hero: "src/components/Hero.vue", css: "src/assets/main.css", data: "src/data/prodotti.ts", test: "tests/App.spec.ts" }, create: (s) => `npm create vue@latest ${s}`, port: 5173, ready: "VITE v6.2.1  ready in 287 ms" },
+  { name: "Svelte", jsx: false, files: { app: "src/routes/+page.svelte", hero: "src/lib/Hero.svelte", css: "src/app.css", data: "src/lib/prodotti.ts", test: "src/lib/hero.test.ts" }, create: (s) => `npx sv create ${s}`, port: 5173, ready: "VITE v6.2.1  ready in 401 ms" },
+  { name: "Next.js", jsx: true, files: { app: "app/page.tsx", hero: "components/Hero.tsx", css: "app/globals.css", data: "lib/prodotti.ts", test: "__tests__/page.test.tsx" }, create: (s) => `npx create-next-app@latest ${s} --ts --app`, port: 3000, ready: "▲ Next.js 15.3.0 — Ready in 1.2s" },
+];
+
+const VERBS = ["Pondering", "Noodling", "Clauding", "Brewing", "Conjuring", "Tinkering", "Percolating", "Moseying",
+  "Sparkling", "Whisking", "Doodling", "Crafting", "Cogitating", "Simmering", "Frolicking", "Spelunking", "Baking", "Musing"];
+
+/* =========================================================
+   Project state
+   ========================================================= */
+let P = null; // current project
+
+function newProject() {
+  const theme = pick(THEMES);
+  const pal = pick(PALETTES);
+  const font = pick(FONTS);
+  const items = shuffle(theme.items);
+  P = {
+    theme, stack: pick(STACKS), slug: slugify(theme.name),
+    site: {
+      title: theme.name, tagline: pick(TAGLINES), btn: pick(BUTTONS),
+      p: pal.p, a: pal.a, font: font[0], fontName: font[1], r: pick([6, 12, 18, 26]) + "px",
+      layout: pick(["landing", "landing", "shop", "blog", "dashboard"]),
+      products: items.slice(0, rand(3, 4)).map(([e, n]) => ({ e, n, price: price() })),
+      spare: items.slice(4),
+      dark: false, bounce: false, sparkles: false,
+    },
+    tasksDone: 0, tasksMax: rand(5, 8), last: null,
+  };
+}
+const price = () => (rand(2, 19) + pick([0, 0.5, 0.9])).toFixed(2);
+
+/* =========================================================
+   Site renderer (the web page in the popup)
+   ========================================================= */
+function renderSite(s) {
+  const bg = s.dark ? "#16161f" : "#fffaf6";
+  const fg = s.dark ? "#ececf3" : "#2a2438";
+  const card = s.dark ? "#24243a" : "#ffffff";
+  const heroEmoji = `<span class="big ${s.bounce ? "bounce" : ""}">${P.theme.hero}</span>`;
+  const sparkles = s.sparkles ? Array.from({ length: 14 }, () =>
+    `<span class="spark" style="left:${rand(2, 95)}%;top:${rand(2, 92)}%;font-size:${rand(12, 26)}px;animation-delay:${Math.random() * 1.5}s">${pick(["✨", "⭐", "💫"])}</span>`).join("") : "";
+  const nav = `<nav class="sec"><span>${P.theme.hero} ${esc(s.title)}</span><span class="links"><span>Home</span><span>Chi siamo</span><span>Contatti</span></span></nav>`;
+  const productCards = s.products.map((x) =>
+    `<div class="card"><div class="e ${s.bounce ? "bounce" : ""}">${x.e}</div><div class="n">${esc(x.n)}</div><div class="price">€ ${x.price}</div></div>`).join("");
+  const footer = `<footer class="sec">© 2026 ${esc(s.title)} · fatto con 💖 e Claude</footer>`;
+  let body = "";
+
+  if (s.layout === "landing") {
+    const feats = shuffle(P.theme.items).slice(0, 3).map(([e, n]) =>
+      `<div class="card"><div class="e">${e}</div><div class="n">${esc(n)}</div><div style="font-size:12px;opacity:.7">${pick(["Bellissimo!", "Super divertente", "Il più amato", "Novità!", "Da provare"])}</div></div>`).join("");
+    body = nav +
+      `<div class="hero sec">${sparkles}${heroEmoji}<h1>${esc(s.title)}</h1><div class="tag">${esc(s.tagline)}</div><span class="btn">${esc(s.btn)}</span></div>` +
+      `<div class="pad sec"><h2>Perché ci piace</h2><div class="feat">${feats}</div></div>` +
+      `<div class="pad sec"><h2>I preferiti</h2><div class="grid">${productCards}</div></div>` + footer;
+  } else if (s.layout === "shop") {
+    body = nav +
+      `<div class="banner sec">${sparkles}${heroEmoji}<div><h1 style="margin:0">${esc(s.title)}</h1><div>${esc(s.tagline)}</div></div></div>` +
+      `<div class="pad sec"><h2>🛒 Negozio</h2><div class="grid">${s.products.map((x) =>
+        `<div class="card"><div class="e ${s.bounce ? "bounce" : ""}">${x.e}</div><div class="n">${esc(x.n)}</div><div class="price">€ ${x.price}</div><div style="margin-top:8px"><span class="btn" style="padding:5px 12px;font-size:12px">${esc(s.btn)}</span></div></div>`).join("")}</div></div>` + footer;
+  } else if (s.layout === "blog") {
+    const posts = s.products.map((x) => {
+      const t = pick([`I segreti di: ${x.n}`, `${x.n}: la guida completa`, `5 cose che non sai su ${x.n}`, `Oggi parliamo di ${x.n}`, `Perché tutti amano ${x.n}`]);
+      return `<div class="post"><div class="thumb ${s.bounce ? "bounce" : ""}">${x.e}</div><div><div class="n" style="font-weight:800">${esc(t)}</div><div class="d">${rand(1, 28)} dicembre · ${rand(2, 9)} min di lettura</div></div></div>`;
+    }).join("");
+    body = nav +
+      `<div class="hero sec" style="padding:24px">${sparkles}${heroEmoji}<h1>Il blog di ${esc(s.title)}</h1><div class="tag" style="margin:0">${esc(s.tagline)}</div></div>` +
+      `<div class="pad sec">${posts}</div>` + footer;
+  } else {
+    const bars = Array.from({ length: 8 }, (_, i) => `<i style="height:${rand(25, 100)}%;animation-delay:${i * 0.06}s"></i>`).join("");
+    body = `<div class="dash">` +
+      `<div class="side sec"><div style="font-weight:800;margin-bottom:12px">${P.theme.hero} ${esc(P.theme.name.split(" ")[0])}</div><div class="on">📊 Panoramica</div><div>🛍️ Prodotti</div><div>👥 Clienti</div><div>⚙️ Impostazioni</div></div>` +
+      `<div class="pad" style="position:relative">${sparkles}<h2 class="sec">Ciao! Ecco come va oggi ${heroEmoji.replace('class="big', 'style="font-size:26px" class="')}</h2>` +
+      `<div class="stats sec"><div class="card stat"><div class="v">${rand(120, 980)}</div><div class="l">Visitatori</div></div><div class="card stat"><div class="v">${rand(12, 99)}</div><div class="l">Ordini</div></div><div class="card stat"><div class="v">${rand(300, 999)}</div><div class="l">Sorrisi 😊</div></div></div>` +
+      `<div class="card sec" style="margin-top:12px"><div class="chart">${bars}</div></div>` +
+      `<div class="card sec" style="margin-top:12px;text-align:left"><table>${s.products.map((x) => `<tr><td>${x.e} ${esc(x.n)}</td><td class="price">€ ${x.price}</td><td>${rand(1, 40)} venduti</td></tr>`).join("")}</table></div>` +
+      `</div></div>`;
+  }
+  const style = `--p:${s.p};--a:${s.a};--bg:${bg};--fg:${fg};--card:${card};--font:${s.font};--r:${s.r}`;
+  return `<div class="site" style="${style}">${body}</div>`;
+}
+
+/* =========================================================
+   Browser popup
+   ========================================================= */
+let browser = null;
+let zTop = 20;
+
+function openPreview(path = "/") {
+  sound.pop();
+  const url = `http://localhost:${P.stack.port}${path}`;
+  if (!browser) {
+    const w = document.createElement("div");
+    w.className = "win browser";
+    const width = Math.min(620, Math.max(420, innerWidth * 0.42));
+    const height = Math.min(innerHeight - 90, Math.max(420, innerHeight * 0.74));
+    w.style.width = width + "px";
+    w.style.height = height + "px";
+    w.style.left = rand(Math.floor(innerWidth * 0.42), Math.max(Math.floor(innerWidth * 0.42), Math.floor(innerWidth - width - 20))) + "px";
+    w.style.top = rand(40, Math.max(40, Math.floor(innerHeight - height - 20))) + "px";
+    w.innerHTML = `<div class="titlebar"><div class="lights"><i></i><i></i><i></i></div><div class="tab"></div><span class="close" data-noclick>✕</span></div>
+      <div class="urlbar"><span>‹ › ⟳</span><span class="url"></span><span>☆</span></div><div class="viewport"></div>`;
+    document.body.appendChild(w);
+    w.querySelector(".close").addEventListener("pointerdown", closePreview);
+    makeDraggable(w, w.querySelector(".titlebar"));
+    browser = w;
+  }
+  browser.style.zIndex = ++zTop;
+  browser.querySelector(".tab").textContent = `${P.theme.hero} ${P.site.title}`;
+  browser.querySelector(".url").textContent = url;
+  const vp = browser.querySelector(".viewport");
+  vp.innerHTML = renderSite(P.site);
+  vp.querySelectorAll(".sec").forEach((el, i) => (el.style.animationDelay = i * 0.18 + "s"));
+}
+
+function closePreview() {
+  if (!browser) return;
+  const b = browser; browser = null;
+  b.classList.add("closing");
+  setTimeout(() => b.remove(), 260);
+}
+
+function makeDraggable(win, handle) {
+  let dx = 0, dy = 0, drag = false;
+  handle.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".close")) return;
+    drag = true; dx = e.clientX - win.offsetLeft; dy = e.clientY - win.offsetTop;
+    win.style.zIndex = ++zTop; handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    win.style.left = Math.max(-200, Math.min(innerWidth - 100, e.clientX - dx)) + "px";
+    win.style.top = Math.max(26, Math.min(innerHeight - 40, e.clientY - dy)) + "px";
+  });
+  handle.addEventListener("pointerup", () => (drag = false));
+}
+
+/* =========================================================
+   Terminal rendering
+   ========================================================= */
+const log = $("#log");
+function add(el) {
+  log.appendChild(el);
+  while (log.children.length > 220) log.removeChild(log.firstChild);
+  return el;
+}
+function div(cls, html = "") { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; return d; }
+const gap = () => add(div("gap"));
+
+function welcome() {
+  const greet = KID ? `Welcome back <b>${esc(KID)}</b>!` : "Welcome to <b>Claude Code</b>!";
+  add(div("welcome",
+    `<div class="h"><span class="orange">✻</span> ${greet}</div><div>&nbsp;</div>` +
+    `<div class="dim">  /help for help, /status for your current setup</div><div>&nbsp;</div>` +
+    `<div class="dim">  cwd: /Users/${esc(USER)}/progetti/${esc(P.slug)}</div>`));
+  add(div("ln dim", ` Tips for getting started:`));
+  add(div("ln dim", `  1. Ask Claude to create a new app or clone a repository`));
+  add(div("ln dim", `  2. Use Claude to help with file analysis, editing, bash commands and git`));
+  gap();
+  $("#termtitle").textContent = `~/progetti/${P.slug} — claude`;
+}
+
+function bullet(cls, html) {
+  return add(div("bullet", `<span class="dot ${cls}">⏺</span><span class="body">${html}</span>`));
+}
+function result(html) {
+  return add(div("res", `<span class="elbow">⎿</span><span class="body">${html}</span>`));
+}
+
+async function say(text) {
+  const b = bullet("", "");
+  const body = b.querySelector(".body");
+  const words = text.split(/(\s+)/);
+  let acc = "";
+  for (const w of words) {
+    acc += w;
+    body.textContent = acc;
+    if (w.trim()) await sleep(rand(18, 45));
+  }
+  body.innerHTML = fmt(text);
+  gap();
+}
+
+async function tool(name, arg, resHtml, runMs = 700) {
+  const b = bullet("run", `<span class="tool-name">${esc(name)}</span>(${esc(arg)})`);
+  await sleep(runMs);
+  b.querySelector(".dot").className = "dot ok";
+  if (resHtml != null) result(resHtml);
+  return b;
+}
+
+async function bash(cmd, lines, runMs = 1200, ok = true) {
+  const b = bullet("run", `<span class="tool-name">Bash</span>(${esc(cmd)})`);
+  await sleep(runMs);
+  b.querySelector(".dot").className = "dot " + (ok ? "ok" : "err");
+  for (let i = 0; i < lines.length; i++) {
+    if (i === 0) result(lines[i]);
+    else add(div("res", `<span class="elbow"></span><span class="body">${lines[i]}</span>`));
+    await sleep(rand(60, 160));
+  }
+  gap();
+}
+
+// rows: [type, text] where type is " " context, "+" add, "-" remove
+async function diffEdit(file, startLine, rows) {
+  const adds = rows.filter((r) => r[0] === "+").length;
+  const dels = rows.filter((r) => r[0] === "-").length;
+  const b = bullet("run", `<span class="tool-name">Update</span>(${esc(file)})`);
+  await sleep(500);
+  b.querySelector(".dot").className = "dot ok";
+  const parts = [];
+  if (adds) parts.push(`<b>${adds}</b> addition${adds > 1 ? "s" : ""}`);
+  if (dels) parts.push(`<b>${dels}</b> removal${dels > 1 ? "s" : ""}`);
+  result(`Updated <b>${esc(file)}</b> with ${parts.join(" and ")}`);
+  const d = add(div("diff"));
+  let ln = startLine;
+  for (const [t, text] of rows) {
+    const cls = t === "+" ? "add" : t === "-" ? "del" : "";
+    const no = t === "-" ? ln : ln;
+    d.appendChild(div("row " + cls, `<span class="no">${no}</span><span class="sg">${t === " " ? " " : t}</span><span>${esc(text)}</span>`));
+    if (t !== "-") ln++;
+    await sleep(70);
+  }
+  gap();
+}
+
+async function writeFile(file, lines) {
+  const b = bullet("run", `<span class="tool-name">Write</span>(${esc(file)})`);
+  await sleep(600);
+  b.querySelector(".dot").className = "dot ok";
+  const total = lines.length + rand(8, 40);
+  result(`Wrote <b>${total}</b> lines to <b>${esc(file)}</b>`);
+  const d = add(div("diff"));
+  const shown = lines.slice(0, 8);
+  shown.forEach((l, i) => d.appendChild(div("row", `<span class="no">${i + 1}</span><span class="sg"> </span><span>${esc(l)}</span>`)));
+  if (lines.length > 8 || total > 8) d.appendChild(div("row dim", `<span class="no"></span><span class="sg"></span><span>… +${total - shown.length} lines (ctrl+r to expand)</span>`));
+  await sleep(300);
+  gap();
+}
+
+function todos(items) {
+  bullet("ok", `<span class="tool-name">Update Todos</span>`);
+  const box = add(div("todos"));
+  const els = items.map((t, i) => {
+    const el = div("res", `<span class="elbow">${i === 0 ? "⎿" : ""}</span><span class="body it">☐ ${esc(t)}</span>`);
+    box.appendChild(el);
+    return el.querySelector(".it");
+  });
+  gap();
+  let cur = -1;
+  return {
+    next() {
+      if (cur >= 0 && els[cur]) { els[cur].className = "body it done"; els[cur].textContent = "☒ " + items[cur]; }
+      cur++;
+      if (els[cur]) els[cur].className = "body it now";
+    },
+    finish() { while (cur < els.length) this.next(); },
+  };
+}
+
+async function permission(file) {
+  const box = add(div("perm",
+    `<div class="bold">Edit file</div><div class="dim">${esc(file)}</div><div>&nbsp;</div>` +
+    `<div>Do you want to make this edit to <b>${esc(file.split("/").pop())}</b>?</div>` +
+    `<div class="opt sel">1. Yes</div><div class="opt">2. Yes, allow all edits during this session (shift+tab)</div>` +
+    `<div class="opt">3. No, and tell Claude what to do differently (esc)</div>`));
+  $("#enterhint").textContent = "premi un tasto per dire di sì ✅";
+  $("#enterhint").classList.add("on");
+  await waitKey();
+  $("#enterhint").classList.remove("on");
+  const opts = box.querySelectorAll(".opt");
+  if (chance(0.3)) { opts[0].classList.remove("sel"); opts[1].classList.add("sel"); $("#mode").innerHTML = '<span class="purple">⏵⏵ accept edits on</span>'; }
+  await sleep(250);
+  box.remove();
+}
+
+/* ---------- spinner ---------- */
+const spinnerEl = $("#spinner");
+async function think(ms) {
+  const frames = ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢"];
+  const verb = pick(VERBS);
+  let f = 0, tokens = rand(100, 900), secs = 0;
+  const t0 = performance.now();
+  const iv = setInterval(() => {
+    f = (f + 1) % frames.length;
+    tokens += rand(5, 60);
+    secs = Math.floor((performance.now() - t0) / 1000) + 1;
+    const tk = tokens > 1000 ? (tokens / 1000).toFixed(1) + "k" : tokens;
+    spinnerEl.innerHTML = `<span class="sym">${frames[f]}</span>${verb}… <span class="meta">(${secs}s · ↑ ${tk} tokens · esc to interrupt)</span>`;
+  }, 110);
+  await sleep(ms);
+  clearInterval(iv);
+  spinnerEl.innerHTML = "";
+}
+
+/* ---------- user prompt typing (driven by key presses) ---------- */
+const inputEl = $("#input");
+const phEl = $("#placeholder");
+async function typePrompt(text) {
+  inputEl.textContent = "";
+  phEl.textContent = `Try "${text.length > 46 ? text.slice(0, 44) + "…" : text}"`;
+  $("#inputbox").classList.add("active");
+  let i = 0;
+  while (i < text.length) {
+    await waitKey();
+    phEl.textContent = "";
+    i = Math.min(text.length, i + rand(1, 4));
+    inputEl.textContent = text.slice(0, i);
+  }
+  $("#enterhint").textContent = "premi un tasto per inviare ↵";
+  $("#enterhint").classList.add("on");
+  await waitKey();
+  $("#enterhint").classList.remove("on");
+  inputEl.textContent = "";
+  $("#inputbox").classList.remove("active");
+  add(div("ln user-msg", esc(text)));
+  gap();
+}
+
+/* =========================================================
+   Code snippets
+   ========================================================= */
+const cls = () => (P.stack.jsx ? "className" : "class");
+function heroCode(title) {
+  const c = cls();
+  return [
+    P.stack.jsx ? "export default function Hero() {" : "<template>",
+    P.stack.jsx ? "  return (" : "",
+    `    <section ${c}="hero">`,
+    `      <span ${c}="hero-emoji">${P.theme.hero}</span>`,
+    `      <h1 ${c}="titolo">${title}</h1>`,
+    `      <p ${c}="tag">${P.site.tagline}</p>`,
+    `      <button ${c}="btn">${P.site.btn}</button>`,
+    `    </section>`,
+  ].filter(Boolean);
+}
+function cssCode() {
+  const s = P.site;
+  return [":root {", `  --primary: ${s.p};`, `  --accent: ${s.a};`, `  --radius: ${s.r};`, `  --font: ${s.font.split(",")[0]};`, "}", "", ".btn {", "  background: var(--primary);", "  border-radius: var(--radius);", "}"];
+}
+const productLine = (x) => `  { emoji: '${x.e}', nome: '${x.n}', prezzo: ${x.price} },`;
+
+/* =========================================================
+   Tasks
+   ========================================================= */
+async function runTask(t) {
+  await typePrompt(t.prompt);
+  await think(rand(1200, 3200));
+  await say(t.intro);
+  const td = t.todos ? todos(t.todos) : null;
+  for (const step of t.steps) {
+    if (td && step.todo) td.next();
+    await step.run();
+    await sleep(rand(150, 500));
+    if (chance(0.25)) await think(rand(600, 1500));
+  }
+  td && td.finish();
+  if (t.apply) t.apply();
+  if (t.preview !== false && (t.preview || chance(0.85))) {
+    await bash(`open http://localhost:${P.stack.port}${t.path || "/"}`, ["<span class='dim'>(no output)</span>"], 400);
+    openPreview(t.path || "/");
+    await sleep(900);
+  }
+  await say(t.summary);
+  sound.ding();
+}
+
+const step = (run, todo = true) => ({ run, todo });
+const readStep = (file) => step(() => tool("Read", file, `Read <b>${rand(18, 190)}</b> lines`, 500), false);
+
+function taskCreate() {
+  const s = P.site, f = P.stack.files;
+  const prompts = [
+    `crea un sito per ${P.theme.per}`,
+    `ciao claude! facciamo un sito per ${P.theme.per} ${P.theme.hero}`,
+    `voglio un sito bellissimo per ${P.theme.per}`,
+    `mi serve un sito web per ${P.theme.per}, con tanti colori`,
+  ];
+  return {
+    prompt: pick(prompts),
+    intro: `Che bella idea! Creo il sito di **${s.title}** usando ${P.stack.name}. Ecco il piano:`,
+    todos: ["Creare il progetto", "Scrivere la pagina principale", "Aggiungere colori e stili", "Inserire i prodotti", "Avviare il server"],
+    steps: [
+      step(() => bash(P.stack.create(P.slug), [`Scaffolding project in ./${esc(P.slug)}...`, "Done. Now run:", `  cd ${esc(P.slug)}`, "  npm install"], 1500)),
+      step(() => bash("npm install", [`added ${rand(120, 420)} packages, and audited ${rand(121, 421)} packages in ${rand(2, 9)}s`, `<span class="green">found 0 vulnerabilities</span>`], 2000), false),
+      step(() => writeFile(f.hero, heroCode(s.title))),
+      step(() => writeFile(f.css, cssCode())),
+      step(() => writeFile(f.data, ["export const prodotti = [", ...s.products.map(productLine), "];"])),
+      step(() => bash("npm run dev", [esc(P.stack.ready), "", `➜  Local:   <span class="blue">http://localhost:${P.stack.port}/</span>`, "➜  Network: use --host to expose"], 1300)),
+    ],
+    preview: true,
+    summary: `Fatto! 🎉 Il sito di **${s.title}** è pronto su \`localhost:${P.stack.port}\`. Ha una pagina principale, i colori e ${s.products.length} prodotti. Cosa aggiungiamo adesso?`,
+  };
+}
+
+const TASKS = {
+  color() {
+    const s = P.site;
+    const [name, hexc] = pick(COLORS.filter((c) => c[1] !== s.p));
+    const target = pick(["il bottone", "il sito", "la pagina", "tutto"]);
+    return {
+      prompt: pick([`fai ${target} ${name}`, `voglio ${target} ${name}!!`, `cambia il colore in ${name} per favore`]),
+      intro: `Certo! Cambio il colore principale in ${name}.`,
+      steps: [
+        readStep(P.stack.files.css),
+        step(async () => { if (chance(0.35)) await permission(P.stack.files.css);
+          await diffEdit(P.stack.files.css, 1, [[" ", ":root {"], ["-", `  --primary: ${s.p};`], ["+", `  --primary: ${hexc};`], [" ", `  --accent: ${s.a};`], [" ", "}"]]); }),
+      ],
+      apply: () => (s.p = hexc),
+      summary: `Ecco fatto! Ora il colore principale è **${name}** (\`${hexc}\`). Tutti i bottoni e il titolo usano il nuovo colore.`,
+    };
+  },
+  title() {
+    const s = P.site;
+    const nt = pick([`${P.theme.hero} ${P.theme.name} ${P.theme.hero}`, `Evviva! ${P.theme.name}`, `${P.theme.name} Super`, `${P.theme.name} ✨ Magica`, `Il mondo di ${P.theme.name}`]);
+    return {
+      prompt: `cambia il titolo in "${nt.replace(/[^\p{L}\p{N} !]/gu, "").trim()}"`,
+      intro: "Ok, aggiorno il titolo nella pagina principale.",
+      steps: [
+        step(() => tool("Search", `pattern: "titolo"`, `Found <b>${rand(2, 4)}</b> files`, 500), false),
+        readStep(P.stack.files.hero),
+        step(async () => { if (chance(0.35)) await permission(P.stack.files.hero);
+          const c = cls();
+          await diffEdit(P.stack.files.hero, rand(6, 14), [[" ", `      <span ${c}="hero-emoji">${P.theme.hero}</span>`], ["-", `      <h1 ${c}="titolo">${s.title}</h1>`], ["+", `      <h1 ${c}="titolo">${nt}</h1>`], [" ", `      <p ${c}="tag">${s.tagline}</p>`]]); }),
+      ],
+      apply: () => (s.title = nt),
+      summary: `Titolo aggiornato! Adesso la pagina dice **${nt}**.`,
+    };
+  },
+  product() {
+    const s = P.site;
+    if (!s.spare.length) return TASKS.bounce();
+    const [e, n] = s.spare.shift();
+    const x = { e, n, price: price() };
+    const last = s.products[s.products.length - 1];
+    return {
+      prompt: pick([`aggiungi ${n.toLowerCase()} ${e}`, `metti anche ${n.toLowerCase()}`, `manca ${n.toLowerCase()}! aggiungilo`]),
+      intro: `Aggiungo **${n}** alla lista dei prodotti.`,
+      todos: ["Trovare la lista dei prodotti", `Aggiungere ${n}`, "Controllare che funzioni"],
+      steps: [
+        step(() => tool("Read", P.stack.files.data, `Read <b>${s.products.length + 2}</b> lines`, 500)),
+        step(async () => { if (chance(0.35)) await permission(P.stack.files.data);
+          await diffEdit(P.stack.files.data, s.products.length, [[" ", productLine(last)], ["+", productLine(x)], [" ", "];"]]); }),
+        step(() => bash("npm run build", [`<span class="green">✓</span> ${rand(30, 90)} modules transformed.`, `<span class="green">✓ built in ${(Math.random() * 2 + 0.4).toFixed(2)}s</span>`], 1400)),
+      ],
+      apply: () => s.products.push(x),
+      summary: `Aggiunto ${e} **${n}** a € ${x.price}! Ora ci sono ${s.products.length + 1} prodotti.`,
+    };
+  },
+  bounce() {
+    const s = P.site;
+    if (s.bounce) return TASKS.sparkles();
+    return {
+      prompt: pick([`fai saltellare ${P.theme.hero}`, `voglio che le figure ballino`, `metti un'animazione che salta`]),
+      intro: "Divertente! Aggiungo un'animazione che fa saltellare le figure.",
+      steps: [
+        readStep(P.stack.files.css),
+        step(() => diffEdit(P.stack.files.css, rand(18, 30), [[" ", ".hero-emoji {"], ["+", "  animation: salta 1s ease-in-out infinite;"], [" ", "}"], ["+", ""], ["+", "@keyframes salta {"], ["+", "  50% { transform: translateY(-16px) rotate(-6deg); }"], ["+", "}"]])),
+      ],
+      apply: () => (s.bounce = true),
+      preview: true,
+      summary: "Ora le figure saltellano! 🦘 L'animazione dura 1 secondo e si ripete all'infinito.",
+    };
+  },
+  sparkles() {
+    const s = P.site;
+    if (s.sparkles) return TASKS.color();
+    return {
+      prompt: pick(["aggiungi le stelline ✨", "metti i brillantini", "voglio tante stelle che brillano"]),
+      intro: "Che bello! Aggiungo delle stelline che brillano ✨",
+      todos: ["Creare il componente Stelline", "Aggiungere l'animazione", "Metterlo nella pagina"],
+      steps: [
+        step(() => writeFile(P.stack.files.hero.replace(/Hero/, "Stelline"), [
+          P.stack.jsx ? "export function Stelline({ quante = 14 }) {" : "<script setup>",
+          P.stack.jsx ? "  return Array.from({ length: quante }, (_, i) => (" : "const stelle = Array.from({ length: 14 })",
+          P.stack.jsx ? `    <span key={i} className="stellina">✨</span>` : "<\/script>",
+          P.stack.jsx ? "  ));" : `<span v-for="s in stelle" class="stellina">✨</span>`,
+          P.stack.jsx ? "}" : "",
+        ])),
+        step(() => diffEdit(P.stack.files.css, rand(30, 44), [["+", ".stellina {"], ["+", "  position: absolute;"], ["+", "  animation: brilla 1.6s infinite;"], ["+", "}"]])),
+        step(() => diffEdit(P.stack.files.hero, rand(3, 6), [[" ", `    <section ${cls()}="hero">`], ["+", P.stack.jsx ? "      <Stelline />" : "      <Stelline />"], [" ", `      <span ${cls()}="hero-emoji">${P.theme.hero}</span>`]])),
+      ],
+      apply: () => (s.sparkles = true),
+      preview: true,
+      summary: "Fatto! Ci sono **14 stelline** che brillano nella pagina ✨",
+    };
+  },
+  dark() {
+    const s = P.site;
+    const on = !s.dark;
+    return {
+      prompt: on ? pick(["metti la modalità notte 🌙", "fai il sito scuro", "attiva il dark mode"]) : pick(["torna chiaro per favore", "togli la modalità notte ☀️"]),
+      intro: on ? "Buona idea, attivo la modalità notte 🌙" : "Ok, torno alla modalità giorno ☀️",
+      steps: [
+        readStep(P.stack.files.css),
+        step(() => diffEdit(P.stack.files.css, rand(8, 12), on
+          ? [[" ", ":root {"], ["-", "  --bg: #fffaf6;"], ["-", "  --text: #2a2438;"], ["+", "  --bg: #16161f;"], ["+", "  --text: #ececf3;"], [" ", "}"]]
+          : [[" ", ":root {"], ["-", "  --bg: #16161f;"], ["-", "  --text: #ececf3;"], ["+", "  --bg: #fffaf6;"], ["+", "  --text: #2a2438;"], [" ", "}"]])),
+      ],
+      apply: () => (s.dark = on),
+      preview: true,
+      summary: on ? "Modalità notte attiva! Ora il sito è scuro e riposa gli occhi 😴" : "Tornato chiaro come il sole ☀️",
+    };
+  },
+  layout() {
+    const s = P.site;
+    const opts = { shop: "un negozio", blog: "un blog", dashboard: "una dashboard", landing: "una pagina di benvenuto" };
+    const to = pick(Object.keys(opts).filter((k) => k !== s.layout));
+    const comp = { shop: "Negozio", blog: "Blog", dashboard: "Dashboard", landing: "Benvenuto" }[to];
+    const dir = P.stack.files.hero.replace(/[^/]+$/, "");
+    const ext = P.stack.files.hero.split(".").pop();
+    return {
+      prompt: pick([`trasformalo in ${opts[to]}`, `adesso facciamo ${opts[to]}`, `voglio ${opts[to]}!`]),
+      intro: `Ottima idea! Trasformo il sito in ${opts[to]}. È un cambiamento grande, quindi faccio un piano:`,
+      todos: [`Creare il componente ${comp}`, "Collegarlo alla pagina principale", "Sistemare gli stili", "Controllare con i test"],
+      steps: [
+        readStep(P.stack.files.app),
+        step(() => writeFile(`${dir}${comp}.${ext}`, [
+          P.stack.jsx ? `import { prodotti } from '../data/prodotti';` : "<script setup>",
+          P.stack.jsx ? "" : `import { prodotti } from '../data/prodotti';`,
+          P.stack.jsx ? `export default function ${comp}() {` : "<\/script>",
+          P.stack.jsx ? "  return (" : "<template>",
+          `    <main ${cls()}="${to}">`,
+          P.stack.jsx ? "      {prodotti.map((p) => <Card key={p.nome} {...p} />)}" : `      <Card v-for="p in prodotti" :key="p.nome" v-bind="p" />`,
+          "    </main>",
+        ].filter((l) => l !== ""))),
+        step(() => diffEdit(P.stack.files.app, rand(4, 9), [[" ", P.stack.jsx ? "  return (" : "<template>"], ["-", `    <${{ shop: "Negozio", blog: "Blog", dashboard: "Dashboard", landing: "Benvenuto" }[s.layout]} />`], ["+", `    <${comp} />`], [" ", P.stack.jsx ? "  );" : "</template>"]])),
+        step(() => diffEdit(P.stack.files.css, rand(40, 60), [["+", `.${to} {`], ["+", "  display: grid;"], ["+", "  gap: 12px;"], ["+", "}"]])),
+        step(() => bash("npm test", [`<span class="green">✓</span> ${esc(P.stack.files.test)} (${rand(4, 9)} tests) ${rand(20, 90)}ms`, "", ` Test Files  <span class="green">1 passed</span> (1)`, `      Tests  <span class="green">${rand(4, 9)} passed</span>`], 1600)),
+      ],
+      apply: () => (s.layout = to),
+      preview: true,
+      summary: `Ecco ${opts[to]}! 🎉 Ho creato il componente **${comp}** e l'ho collegato alla pagina. Tutti i test passano.`,
+    };
+  },
+  bugfix() {
+    const c = P.stack.jsx ? "onClik" : "@clik";
+    const good = P.stack.jsx ? "onClick" : "@click";
+    return {
+      prompt: pick(["il bottone non funziona 😭", "c'è un errore! aiuto", "quando clicco non succede niente"]),
+      intro: "Oh no! Vediamo cosa succede. Controllo il codice del bottone.",
+      todos: ["Trovare il problema", "Sistemare il bottone", "Verificare con i test"],
+      steps: [
+        step(() => tool("Search", `pattern: "${c}"`, `Found <b>1</b> file`, 600)),
+        readStep(P.stack.files.hero),
+        step(() => say(`Trovato! C'è un errore di battitura: c'è scritto \`${c}\` invece di \`${good}\`. Lo correggo.`), false),
+        step(() => diffEdit(P.stack.files.hero, rand(8, 14), [[" ", `      <p ${cls()}="tag">${P.site.tagline}</p>`], ["-", `      <button ${cls()}="btn" ${c}={vai}>${P.site.btn}</button>`], ["+", `      <button ${cls()}="btn" ${good}={vai}>${P.site.btn}</button>`], [" ", "    </section>"]])),
+        step(() => bash("npm test", [`<span class="green">✓</span> il bottone funziona quando lo clicchi`, `<span class="green">✓</span> il titolo si vede`, "", `      Tests  <span class="green">${rand(3, 8)} passed</span>`], 1500)),
+      ],
+      summary: "Sistemato! 🐛➡️✅ Era solo una lettera sbagliata. Adesso il bottone funziona.",
+    };
+  },
+  tests() {
+    const s = P.site;
+    const names = [`mostra il titolo "${s.title}"`, "il bottone si può cliccare", ...s.products.slice(0, 3).map((x) => `mostra ${x.n}`), "i prezzi sono giusti"];
+    return {
+      prompt: pick(["scrivi i test", "controlla che funzioni tutto", "aggiungi dei test per favore"]),
+      intro: "Ottima abitudine! Scrivo dei test per controllare che tutto funzioni.",
+      todos: ["Scrivere i test", "Eseguire i test", "Sistemare eventuali errori"],
+      steps: [
+        step(() => writeFile(P.stack.files.test, ["import { render, screen } from '@testing-library/" + (P.stack.jsx ? "react" : "vue") + "';", "", ...names.slice(0, 3).map((n) => `test('${n}', () => { /* ... */ });`)])),
+        step(() => bash("npm test", [...names.map((n, i) => i === names.length - 1 ? `<span class="red">✗ ${esc(n)}</span>` : `<span class="green">✓</span> ${esc(n)}`), "", `      Tests  <span class="red">1 failed</span> | <span class="green">${names.length - 1} passed</span>`], 1600, false)),
+        step(() => say("Un test non passa: un prezzo era scritto come testo invece che come numero. Lo sistemo!"), false),
+        step(() => diffEdit(P.stack.files.data, 2, [["-", `  { emoji: '${s.products[0].e}', nome: '${s.products[0].n}', prezzo: '${s.products[0].price}' },`], ["+", productLine(s.products[0])]])),
+        step(() => bash("npm test", [...names.map((n) => `<span class="green">✓</span> ${esc(n)}`), "", `      Tests  <span class="green">${names.length} passed</span> (${names.length})`], 1400)),
+      ],
+      preview: false,
+      summary: `Tutti i **${names.length} test** passano! ✅`,
+    };
+  },
+  font() {
+    const s = P.site;
+    const [ff, fname] = pick(FONTS.filter((f) => f[0] !== s.font));
+    return {
+      prompt: pick(["cambia la scrittura", "metti un font più divertente", "le lettere sono brutte, cambiale"]),
+      intro: `Provo con il font **${fname}**.`,
+      steps: [
+        readStep(P.stack.files.css),
+        step(() => diffEdit(P.stack.files.css, 5, [[" ", `  --radius: ${s.r};`], ["-", `  --font: ${s.font.split(",")[0]};`], ["+", `  --font: ${ff.split(",")[0]};`], [" ", "}"]])),
+      ],
+      apply: () => { s.font = ff; s.fontName = fname; },
+      preview: true,
+      summary: `Ora tutto il sito usa **${fname}**. Ti piace?`,
+    };
+  },
+  button() {
+    const s = P.site;
+    const nb = pick(BUTTONS.filter((b) => b !== s.btn).concat(["Clicca qui!", "Giochiamo!", "Vieni a trovarci"]));
+    return {
+      prompt: `scrivi "${nb.replace(/[^\p{L}\p{N} !]/gu, "").trim()}" sul bottone`,
+      intro: "Subito!",
+      steps: [
+        step(() => diffEdit(P.stack.files.hero, rand(8, 14), [["-", `      <button ${cls()}="btn">${s.btn}</button>`], ["+", `      <button ${cls()}="btn">${nb}</button>`]])),
+      ],
+      apply: () => (s.btn = nb),
+      preview: true,
+      summary: `Il bottone ora dice **${nb}**.`,
+    };
+  },
+  round() {
+    const s = P.site;
+    const nr = pick(["4px", "14px", "24px", "999px"].filter((r) => r !== s.r));
+    return {
+      prompt: pick(["fai i bottoni più rotondi", "arrotonda gli angoli", "voglio tutto più morbido"]),
+      intro: "Arrotondo un po' gli angoli di bottoni e card.",
+      steps: [step(() => diffEdit(P.stack.files.css, 4, [[" ", `  --accent: ${s.a};`], ["-", `  --radius: ${s.r};`], ["+", `  --radius: ${nr};`], [" ", `  --font: ${s.font.split(",")[0]};`]]))],
+      apply: () => (s.r = nr),
+      preview: true,
+      summary: `Fatto: ora il raggio degli angoli è \`${nr}\`. Tutto più morbido! 🧸`,
+    };
+  },
+  commit() {
+    const msg = pick(["✨ nuove cose bellissime", "aggiunti colori e prodotti", "sistemati i bottoni", "sito più magico"]);
+    return {
+      prompt: pick(["fai il commit", "salva tutto su git", "committa per favore"]),
+      intro: "Salvo il lavoro con un commit.",
+      steps: [
+        step(() => bash("git status", ["On branch main", "Changes not staged for commit:", `  <span class="red">modified:   ${esc(P.stack.files.css)}</span>`, `  <span class="red">modified:   ${esc(P.stack.files.hero)}</span>`], 600)),
+        step(() => bash(`git add -A && git commit -m "${msg}"`, [`[main ${hex()}] ${esc(msg)}`, ` ${rand(2, 6)} files changed, ${rand(10, 90)} insertions(+), ${rand(1, 20)} deletions(-)`], 1000)),
+        step(() => bash("git push", [`To github.com:${esc(USER)}/${esc(P.slug)}.git`, `   ${hex()}..${hex()}  main -> main`], 1300)),
+      ],
+      preview: false,
+      summary: `Commit fatto e pushato su \`main\`! 💾`,
+    };
+  },
+};
+
+function nextTask() {
+  const keys = Object.keys(TASKS).filter((k) => k !== P.last);
+  const weights = { color: 3, title: 2, product: 3, bounce: 2, sparkles: 2, dark: 1, layout: 2, bugfix: 2, tests: 1, font: 1, button: 1, round: 1, commit: 1 };
+  const bag = keys.flatMap((k) => Array(weights[k] || 1).fill(k));
+  const k = pick(bag);
+  P.last = k;
+  return TASKS[k]();
+}
+
+/* =========================================================
+   Main loop
+   ========================================================= */
+async function begin() {
+  goFullscreen();
+  $("#start").remove();
+  window.addEventListener("beforeunload", (e) => { e.preventDefault(); e.returnValue = ""; });
+  newProject();
+  welcome();
+  for (;;) {
+    await runTask(taskCreate());
+    while (P.tasksDone < P.tasksMax) {
+      await runTask(nextTask());
+      P.tasksDone++;
+    }
+    // Switch to a brand-new project
+    await typePrompt("/clear");
+    closePreview();
+    log.innerHTML = "";
+    $("#mode").innerHTML = "";
+    newProject();
+    welcome();
+  }
+}
+
+// Idle hint: if nothing happens for a while, nudge with the placeholder.
+setInterval(() => {
+  if (!started) return;
+  const idle = performance.now() - lastInput > 15000;
+  $("#inputbox").style.borderColor = idle && waiters.length ? "var(--orange)" : "";
+}, 1000);
+</script>
+</body>
+</html>
