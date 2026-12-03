@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { Site } from "./content";
+import type { World3D } from "./content3d";
 import { uid } from "./util";
 
 /* ---------- terminal lines ---------- */
@@ -27,8 +28,10 @@ export interface Toast {
 
 export interface Browser {
   url: string;
-  site: Site;
+  title: string;
+  hero: string;
   rev: number;
+  view: { kind: "web"; site: Site } | { kind: "3d"; world: World3D; key: string };
 }
 
 interface State {
@@ -47,7 +50,6 @@ interface State {
   focus: "term" | "browser";
   muted: boolean;
   dock: string | null; // app icon currently bouncing
-  scene: { emojis: string[]; colors: string[] }; // drives the 3D wallpaper
 
   push: (l: NewLine) => number;
   update: (id: number, patch: Partial<Line> | ((l: Line) => Partial<Line>)) => void;
@@ -76,7 +78,6 @@ export const useStore = create<State>((set) => ({
   focus: "term",
   muted: false,
   dock: null,
-  scene: { emojis: ["⭐", "💻", "✨"], colors: ["#ff6fb5", "#9b5de5", "#4dabf7"] },
 
   push: (l) => {
     const id = uid();

@@ -3,6 +3,7 @@ import {
   BUTTONS, COLLEAGUES, COLORS, FONTS, LEVELS, VERBS,
   makeProduct, newProject, type Layout, type Project,
 } from "./content";
+import { KINDS, kindCode, makeItem, newProject3D, type Project3D } from "./content3d";
 import { sleep, waitKey } from "./input";
 import { sound } from "./sound";
 import { levelOf, store, type DiffRow, type TodoState } from "./store";
@@ -17,7 +18,12 @@ const params = new URLSearchParams(location.search);
 export const KID = (params.get("nome") || "").trim();
 const USER = KID ? KID.toLowerCase().replace(/[^a-z0-9]+/g, "-") : "piccola-dev";
 
-let P: Project;
+let P: Project; // current project when it's a web site
+let Q: Project3D; // current project when it's a 3D scene
+let cur: Project | Project3D;
+
+const isLive = () => (cur.kind === "web" ? P.site.live : Q.world.live);
+const palette = () => (cur.kind === "web" ? [P.site.p, P.site.a] : [Q.world.p, Q.world.items[0]?.color ?? "#4dabf7"]);
 
 /* =========================================================
    Terminal primitives
@@ -155,11 +161,15 @@ async function typePrompt(text: string) {
    ========================================================= */
 
 function openPreview(path = "/") {
-  const s = P.site;
-  const url = s.live ? `https://${P.slug}.github.io${path}` : `http://localhost:${P.stack.port}${path}`;
+  const url = isLive() ? `https://${cur.slug}.github.io${path}` : `http://localhost:${cur.stack.port}${path}`;
   const prev = store().browser;
+  const view = cur.kind === "web"
+    ? { kind: "web" as const, site: structuredClone(P.site) }
+    : { kind: "3d" as const, world: structuredClone(Q.world), key: cur.slug };
+  const title = cur.kind === "web" ? P.site.title : Q.world.title;
+  const hero = cur.kind === "web" ? P.site.hero : Q.world.hero;
   store().set({
-    browser: { url, site: structuredClone(s), rev: (prev?.rev ?? 0) + 1 },
+    browser: { url, title, hero, view, rev: (prev?.rev ?? 0) + 1 },
     focus: "browser",
     dock: "browser",
   });
@@ -167,7 +177,7 @@ function openPreview(path = "/") {
 }
 
 function celebrate(big = false) {
-  const colors = [P.site.p, P.site.a, "#ffd43b", "#ffffff"];
+  const colors = [...palette(), "#ffd43b", "#ffffff"];
   confetti({ particleCount: big ? 220 : 110, spread: big ? 120 : 80, origin: { y: 0.65 }, colors, zIndex: 900 });
   if (big) {
     setTimeout(() => confetti({ particleCount: 90, angle: 60, spread: 70, origin: { x: 0, y: 0.7 }, colors, zIndex: 900 }), 250);
@@ -189,7 +199,7 @@ function award(xp: number) {
 
 function colleagueMessage(extra?: string) {
   const c = pick(COLLEAGUES);
-  const item = pick(P.site.products).n;
+  const item = cur.kind === "web" ? pick(P.site.products).n : KINDS[pick(Q.world.items).kind].label;
   const msgs = [
     "Bravissima! 👏", "Il sito è bellissimo!", `Posso avere ${item.toLowerCase()}? 😋`, "Ottimo lavoro, collega!",
     "Riunione alle 5? 😄", "Hai fatto il commit? 😉", "Wow, che colori!", "Sei la migliore programmatrice!",
@@ -233,6 +243,7 @@ function cssCode() {
 
 interface Step { run: () => Promise<unknown>; todo: boolean }
 interface Task {
+  before?: () => Promise<void>; // runs before the prompt is typed
   prompt: string;
   intro: string;
   todos?: string[];
@@ -250,6 +261,7 @@ const readStep = (file: string) => step(() => tool("Read", file, [`Read **${rand
 const maybePerm = async (file: string) => { if (chance(0.35)) await permission(file); };
 
 async function runTask(t: Task) {
+  await t.before?.();
   await typePrompt(t.prompt);
   await think(rand(1200, 3200));
   await say(t.intro);
@@ -263,7 +275,7 @@ async function runTask(t: Task) {
   td?.finish();
   t.apply?.();
   if (t.preview === true || (t.preview === undefined && chance(0.85))) {
-    if (!P.site.live) await bash(`open http://localhost:${P.stack.port}${t.path ?? "/"}`, ["[d](no output)[/d]"], 400);
+    if (!isLive()) await bash(`open http://localhost:${cur.stack.port}${t.path ?? "/"}`, ["[d](no output)[/d]"], 400);
     openPreview(t.path);
     await sleep(900);
   }
@@ -302,6 +314,8 @@ function taskCreate(): Task {
 }
 
 const TASKS: Record<string, () => Task> = {
+  commit: () => SHARED.commit(),
+  deploy: () => SHARED.deploy(),
   color() {
     const s = P.site;
     const [name, hexc] = pick(COLORS.filter((c) => c[1] !== s.p));
@@ -521,23 +535,25 @@ const TASKS: Record<string, () => Task> = {
       summary: `Fatto: ora il raggio degli angoli è \`${nr}\`. Tutto più morbido! 🧸`,
     };
   },
+};
+
+const SHARED: Record<string, () => Task> = {
   commit() {
     const msg = pick(["✨ nuove cose bellissime", "aggiunti colori e prodotti", "sistemati i bottoni", "sito più magico"]);
     return {
       prompt: pick(["fai il commit", "salva tutto su git", "committa per favore"]),
       intro: "Salvo il lavoro con un commit.",
       steps: [
-        step(() => bash("git status", ["On branch main", "Changes not staged for commit:", `  [r]modified:   ${P.stack.files.css}[/r]`, `  [r]modified:   ${P.stack.files.hero}[/r]`], 600)),
+        step(() => bash("git status", ["On branch main", "Changes not staged for commit:", `  [r]modified:   ${cur.stack.files.hero}[/r]`, `  [r]modified:   ${cur.stack.files.data}[/r]`], 600)),
         step(() => bash(`git add -A && git commit -m "${msg}"`, [`[main ${hex()}] ${msg}`, ` ${rand(2, 6)} files changed, ${rand(10, 90)} insertions(+), ${rand(1, 20)} deletions(-)`], 1000)),
-        step(() => bash("git push", [`To github.com:${USER}/${P.slug}.git`, `   ${hex()}..${hex()}  main -> main`], 1300)),
+        step(() => bash("git push", [`To github.com:${USER}/${cur.slug}.git`, `   ${hex()}..${hex()}  main -> main`], 1300)),
       ],
       preview: false,
       summary: "Commit fatto e pushato su `main`! 💾",
     };
   },
   deploy() {
-    const s = P.site;
-    if (s.live) return TASKS.commit();
+    if (isLive()) return SHARED.commit();
     return {
       prompt: pick(["metti il sito online!", "pubblica il sito così lo vede la nonna", "facciamo il deploy 🚀"]),
       intro: "Wow, si va online! 🚀 Faccio la build e pubblico il sito.",
@@ -545,53 +561,294 @@ const TASKS: Record<string, () => Task> = {
       steps: [
         step(() => bash("npm run build", [`[g]✓[/g] ${rand(40, 120)} modules transformed.`, `dist/index.html        ${(Math.random() + 0.3).toFixed(2)} kB`, `dist/assets/index.js   ${rand(60, 190)}.${rand(10, 99)} kB`, `[g]✓ built in ${(Math.random() * 3 + 0.8).toFixed(2)}s[/g]`], 1600)),
         step(() => progress("deploy", ["📦 Impacchetto i file…", "☁️ Carico sul server…", "🌍 Distribuisco nel mondo…", "🔒 Attivo HTTPS…", "✅ Online!"])),
-        step(() => bash(`curl -I https://${P.slug}.github.io`, ["HTTP/2 [g]200[/g]", "content-type: text/html; charset=utf-8"], 900)),
+        step(() => bash(`curl -I https://${cur.slug}.github.io`, ["HTTP/2 [g]200[/g]", "content-type: text/html; charset=utf-8"], 900)),
       ],
-      apply: () => (s.live = true),
+      apply: () => { if (cur.kind === "web") P.site.live = true; else Q.world.live = true; },
       preview: true,
-      summary: `Il sito è **online**! 🌍 Tutti possono vederlo su \`https://${P.slug}.github.io\``,
+      summary: `${cur.kind === "web" ? "Il sito" : "Il gioco"} è **online**! 🌍 Tutti possono vederlo su \`https://${cur.slug}.github.io\``,
       party: true,
       xp: 50,
     };
   },
 };
 
+/* =========================================================
+   3D project tasks (three.js)
+   ========================================================= */
+
+const SCENE = () => Q.stack.files.hero; // src/scena.ts
+const MAIN = () => Q.stack.files.app; // src/main.ts
+const posLine = (name: string, x: number, z: number) => `${name}.position.set(${x.toFixed(1)}, 0, ${z.toFixed(1)});`;
+
+function sceneCode(): string[] {
+  const sky = { island: "#a5d8ff", space: "#06041a", ocean: "#1c7ed6", track: "#bfe8ff" }[Q.world.world];
+  return [
+    "import * as THREE from 'three';",
+    "",
+    "export const scena = new THREE.Scene();",
+    `scena.background = new THREE.Color('${sky}');`,
+    "",
+    "export const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);",
+    "camera.position.set(0, 6.5, 12);",
+    "",
+    "const luce = new THREE.DirectionalLight('#ffffff', 2);",
+    "luce.position.set(5, 10, 6);",
+    "scena.add(luce, new THREE.HemisphereLight('#ffffff', '#445566', 1.5));",
+  ];
+}
+
+function task3dCreate(): Task {
+  const d = Q.def;
+  const kinds = [...new Set(Q.world.items.map((i) => i.kind))];
+  return {
+    prompt: pick([`crea ${d.per}`, `ciao claude! facciamo ${d.per} ${d.hero}`, `voglio fare ${d.per}!`]),
+    intro: `Che figata! Creo **${d.name}** con Three.js, una libreria per fare grafica 3D nel browser. Ecco il piano:`,
+    todos: ["Creare il progetto", "Installare Three.js", "Preparare scena, luci e telecamera", ...kinds.map((k) => `Costruire ${KINDS[k].label}`), "Avviare il server"],
+    steps: [
+      step(() => bash(Q.stack.create(Q.slug), [`Scaffolding project in ./${Q.slug}...`, "Done."], 1400)),
+      step(() => bash("npm install three", [`added ${rand(2, 4)} packages in ${rand(1, 4)}s`, "[g]found 0 vulnerabilities[/g]"], 1500)),
+      step(() => writeFile(SCENE(), sceneCode())),
+      ...kinds.map((k) => step(() => writeFile(`src/oggetti/${k}.ts`, kindCode(KINDS[k], Q.world.items.find((i) => i.kind === k)!.color)))),
+      step(() => bash("npm run dev", [Q.stack.ready, "", `➜  Local:   [b]http://localhost:${Q.stack.port}/[/b]`], 1300)),
+    ],
+    preview: true,
+    summary: `Fatto! 🎉 **${d.name}** è pronto: ci sono ${Q.world.items.length} oggetti in 3D${d.hasHero ? " e un personaggio che salterella" : ""}. Cosa aggiungiamo?`,
+    xp: 40,
+  };
+}
+
+const PLURAL: Record<string, string> = { albero: "alberi", casetta: "casette", stella: "stelle", fiore: "fiori", pianeta: "pianeti", luna: "lune", razzo: "razzi", pesce: "pesci", medusa: "meduse", alga: "alghe", macchinina: "macchinine", birillo: "birilli" };
+const FEMININE = new Set(["casetta", "stella", "luna", "medusa", "alga", "macchinina"]);
+const ALL: Record<string, string> = Object.fromEntries(
+  Object.entries(PLURAL).map(([k, p]) => [k, FEMININE.has(k) ? `tutte le ${p}` : /^[aeiou]/.test(p) ? `tutti gli ${p}` : `tutti i ${p}`]),
+);
+
+const TASKS3D: Record<string, () => Task> = {
+  commit: () => SHARED.commit(),
+  deploy: () => SHARED.deploy(),
+  add() {
+    const w = Q.world;
+    const kind = pick(Q.def.kinds);
+    const k = KINDS[kind];
+    const [cname, color] = pick(k.colors);
+    const many = chance(0.3);
+    const fresh = Array.from({ length: many ? 3 : 1 }, (_, i) => makeItem(w.world, kind, w.items.length + i, color));
+    const needsFile = !Q.made.has(kind);
+    return {
+      prompt: many ? pick([`aggiungi tanti ${PLURAL[kind]}!`, `voglio altri ${PLURAL[kind]} ${k.emoji}`]) : pick([`aggiungi ${k.label} ${cname}`, `metti ${k.label} ${cname} ${k.emoji}`]),
+      intro: needsFile
+        ? `Bella idea! Prima creo ${k.label} con le forme 3D, poi lo metto nella scena.`
+        : `Ok! Ho già il codice per ${k.label}, quindi ${many ? "ne aggiungo tre" : "ne aggiungo uno"} alla scena.`,
+      steps: [
+        ...(needsFile ? [step(() => writeFile(`src/oggetti/${kind}.ts`, kindCode(k, color)))] : [readStep(SCENE())]),
+        step(async () => {
+          await maybePerm(SCENE());
+          const rows: Row[] = [[" ", `import { ${k.fn} } from './oggetti/${kind}';`], [" ", ""]];
+          fresh.forEach((it, i) => {
+            const v = `${kind}${w.items.length + i + 1}`;
+            rows.push(["+", `const ${v} = ${k.fn}('${color}');`], ["+", posLine(v, Math.cos(it.angle) * it.r, Math.sin(it.angle) * it.r)], ["+", `scena.add(${v});`]);
+          });
+          await diffEdit(SCENE(), rand(14, 30), rows);
+        }),
+      ],
+      apply: () => { w.items.push(...fresh); Q.made.add(kind); },
+      preview: true,
+      summary: many ? `Ecco **3 ${PLURAL[kind]}** nuovi! ${k.emoji}${k.emoji}${k.emoji}` : `Ecco ${k.label} **${cname}**! ${k.emoji} Ora ci sono ${w.items.length + 1} oggetti nella scena.`,
+    };
+  },
+  color() {
+    const w = Q.world;
+    if (Q.def.hasHero || w.world === "space") {
+      const [cname, hexc] = w.world === "space"
+        ? pick([["giallo", "#ffd43b"], ["arancione", "#ff922b"], ["rosa", "#ff8fab"], ["azzurro", "#74c0fc"]] as const)
+        : pick(COLORS.filter((c) => c[1] !== w.p));
+      const who = w.world === "space" ? "il sole" : "il personaggio";
+      return {
+        prompt: pick([`fai ${who} ${cname}`, `voglio ${who} ${cname}!`]),
+        intro: `Cambio il colore del materiale di ${who}.`,
+        steps: [readStep(SCENE()), step(() => diffEdit(SCENE(), rand(20, 30), [["-", `const materiale = new THREE.MeshStandardMaterial({ color: '${w.p}' });`], ["+", `const materiale = new THREE.MeshStandardMaterial({ color: '${hexc}' });`]]))],
+        apply: () => (w.p = hexc),
+        preview: true,
+        summary: `Fatto! Adesso ${who} è **${cname}**.`,
+      };
+    }
+    const kind = pick([...new Set(w.items.map((i) => i.kind))]);
+    const k = KINDS[kind];
+    const [cname, hexc] = pick(COLORS);
+    return {
+      prompt: pick([`colora di ${cname} ${ALL[kind]}`, `fai ${ALL[kind]} color ${cname}`]),
+      intro: `Cambio il colore a tutti gli oggetti di tipo ${kind}.`,
+      steps: [step(() => tool("Search", `pattern: "${k.fn}"`, [`Found **${w.items.filter((i) => i.kind === kind).length}** matches`], 500), false), step(() => diffEdit(SCENE(), rand(14, 30), w.items.filter((i) => i.kind === kind).slice(0, 3).flatMap((it, i): Row[] => [["-", `const ${kind}${i + 1} = ${k.fn}('${it.color}');`], ["+", `const ${kind}${i + 1} = ${k.fn}('${hexc}');`]])))],
+      apply: () => w.items.filter((i) => i.kind === kind).forEach((i) => (i.color = hexc)),
+      preview: true,
+      summary: `Tutto **${cname}**! 🎨`,
+    };
+  },
+  night() {
+    const w = Q.world;
+    if (w.world === "space") return TASKS3D.particles();
+    const on = !w.night;
+    return {
+      prompt: on ? pick(["fai venire la notte 🌙", "metti le stelle in cielo", "spegni il sole"]) : pick(["fai tornare il giorno ☀️", "accendi il sole"]),
+      intro: on ? "Faccio diventare notte: cielo scuro, luci basse e tante stelle ✨" : "Buongiorno! Riaccendo il sole ☀️",
+      steps: [
+        readStep(SCENE()),
+        step(() => diffEdit(SCENE(), 4, on
+          ? [["-", `scena.background = new THREE.Color('#a5d8ff');`], ["+", `scena.background = new THREE.Color('#0b1030');`], [" ", ""], ["-", "const luce = new THREE.DirectionalLight('#ffffff', 2);"], ["+", "const luce = new THREE.DirectionalLight('#ffffff', 0.25);"], ["+", "scena.add(creaStelle(900));"]]
+          : [["-", `scena.background = new THREE.Color('#0b1030');`], ["+", `scena.background = new THREE.Color('#a5d8ff');`], ["-", "const luce = new THREE.DirectionalLight('#ffffff', 0.25);"], ["+", "const luce = new THREE.DirectionalLight('#ffffff', 2);"]])),
+      ],
+      apply: () => (w.night = on),
+      preview: true,
+      summary: on ? "È notte! 🌙 Guarda quante stelle." : "È tornato il giorno ☀️",
+    };
+  },
+  particles() {
+    const w = Q.world;
+    if (w.particles) return TASKS3D.speed();
+    const pt = Q.def.particles;
+    return {
+      prompt: pick([`aggiungi ${pt.name} ${pt.emoji}`, `voglio ${pt.name}!`]),
+      intro: `Uso un sistema di particelle: ${rand(4, 6)}00 puntini che si muovono tutti insieme.`,
+      todos: ["Creare le particelle", "Animarle a ogni frame", "Aggiungerle alla scena"],
+      steps: [
+        step(() => writeFile("src/effetti/particelle.ts", [
+          "import * as THREE from 'three';",
+          "",
+          "const N = 500;",
+          "const posizioni = new Float32Array(N * 3);",
+          "for (let i = 0; i < N * 3; i++) posizioni[i] = (Math.random() - 0.5) * 24;",
+          "const geometria = new THREE.BufferGeometry();",
+          "geometria.setAttribute('position', new THREE.BufferAttribute(posizioni, 3));",
+          "export const particelle = new THREE.Points(geometria, new THREE.PointsMaterial({ size: 0.16 }));",
+        ])),
+        step(() => diffEdit(MAIN(), rand(10, 20), [[" ", "function anima(delta: number) {"], ["+", "  aggiornaParticelle(delta);"], [" ", "  renderer.render(scena, camera);"], [" ", "}"]])),
+        step(() => diffEdit(SCENE(), rand(20, 40), [["+", "scena.add(particelle);"]])),
+      ],
+      apply: () => (w.particles = true),
+      preview: true,
+      summary: `Ecco ${pt.name}! ${pt.emoji}${pt.emoji}`,
+    };
+  },
+  orbit() {
+    const w = Q.world;
+    if (w.orbit) return TASKS3D.speed();
+    return {
+      prompt: pick(["fai girare la telecamera", "voglio vedere tutto da tutte le parti", "gira intorno!"]),
+      intro: "Faccio girare la telecamera intorno alla scena, come un drone 🛸",
+      steps: [
+        readStep(MAIN()),
+        step(() => diffEdit(MAIN(), rand(12, 22), [[" ", "function anima(delta: number) {"], ["+", "  angolo += delta * 0.35;"], ["+", "  camera.position.set(Math.cos(angolo) * 12, 6.5, Math.sin(angolo) * 12);"], ["+", "  camera.lookAt(0, 0, 0);"], [" ", "  renderer.render(scena, camera);"]])),
+      ],
+      apply: () => (w.orbit = true),
+      preview: true,
+      summary: "Ora la telecamera gira intorno a tutto! 🎥",
+    };
+  },
+  speed() {
+    const w = Q.world;
+    const faster = w.speed < 2.5;
+    const nv = faster ? +(w.speed * 1.8).toFixed(1) : 1;
+    return {
+      prompt: faster ? pick(["più veloce!!", "vai più veloce 🏎️", "fai andare tutto più veloce"]) : pick(["troppo veloce! più piano", "rallenta un po'"]),
+      intro: faster ? "Aumento la velocità delle animazioni! 💨" : "Ok, rallento un po' 🐢",
+      steps: [step(() => diffEdit(MAIN(), rand(3, 8), [["-", `const velocita = ${w.speed};`], ["+", `const velocita = ${nv};`]]))],
+      apply: () => (w.speed = nv),
+      preview: true,
+      summary: faster ? `Velocità **x${nv}**! 💨` : "Velocità normale 🐢",
+    };
+  },
+  jump() {
+    const w = Q.world;
+    if (!Q.def.hasHero || w.jump) return TASKS3D.add();
+    return {
+      prompt: pick(["fai saltare il personaggio più in alto", "salta! salta!", "voglio che salti tantissimo"]),
+      intro: "Aumento l'altezza del salto e aggiungo una piroetta 🤸",
+      steps: [readStep("src/personaggio.ts"), step(() => diffEdit("src/personaggio.ts", rand(8, 16), [["-", "const salto = 0.35;"], ["+", "const salto = 1.6;"], [" ", "personaggio.position.y = Math.abs(Math.sin(t * 4)) * salto;"], ["+", "personaggio.rotation.z = Math.sin(t * 4) * 0.3;"]]))],
+      apply: () => (w.jump = true),
+      preview: true,
+      summary: "Boing boing! 🦘 Adesso salta altissimo, e saltano anche le stelle!",
+    };
+  },
+  black() {
+    const w = Q.world;
+    return {
+      before: async () => {
+        w.lights = false;
+        openPreview();
+        await sleep(600);
+      },
+      prompt: pick(["è tutto nero! 😱", "aiuto non si vede niente", "dove è finito tutto??"]),
+      intro: "Oh no! Se è tutto nero di solito il problema sono le luci. Controllo.",
+      todos: ["Controllare le luci", "Sistemare la scena", "Verificare"],
+      steps: [
+        step(() => tool("Read", SCENE(), [`Read **${rand(30, 60)}** lines`], 500)),
+        step(() => tool("Search", `pattern: "scena.add\\(luce"`, ["Found **0** matches"], 600), false),
+        step(() => say("Trovato! 💡 La luce viene creata ma non è aggiunta alla scena, quindi è come avere la lampadina spenta."), false),
+        step(() => diffEdit(SCENE(), 9, [[" ", "const luce = new THREE.DirectionalLight('#ffffff', 2);"], [" ", "luce.position.set(5, 10, 6);"], ["+", "scena.add(luce, new THREE.HemisphereLight('#ffffff', '#445566', 1.5));"]])),
+      ],
+      apply: () => (w.lights = true),
+      preview: true,
+      summary: "Luce accesa! 💡 Ora si vede di nuovo tutto.",
+      xp: 35,
+    };
+  },
+  tests() {
+    const names = ["la scena ha almeno una luce", `ci sono ${Q.world.items.length} oggetti`, "la telecamera guarda il centro", "l'animazione gira a 60 fps", "nessun oggetto cade fuori dalla scena"];
+    return {
+      prompt: pick(["controlla che funzioni tutto", "scrivi i test"]),
+      intro: "Scrivo qualche test per la scena 3D.",
+      steps: [
+        step(() => writeFile(Q.stack.files.test, ["import { scena, camera } from './scena';", "", ...names.slice(0, 3).map((n) => `test('${n}', () => { /* ... */ });`)])),
+        step(() => bash("npm test", [...names.map((n) => `[g]✓[/g] ${n}`), "", `      Tests  [g]${names.length} passed[/g] (${names.length})`], 1500)),
+      ],
+      preview: false,
+      summary: `Tutti i **${names.length} test** passano! ✅`,
+      party: true,
+      xp: 30,
+    };
+  },
+};
+
 const WEIGHTS: Record<string, number> = { color: 3, title: 2, product: 3, bounce: 2, sparkles: 2, dark: 1, layout: 2, bugfix: 2, tests: 1, font: 1, button: 1, round: 1, commit: 1, deploy: 1 };
+const WEIGHTS3D: Record<string, number> = { add: 5, color: 2, night: 2, particles: 2, orbit: 1, speed: 1, jump: 2, black: 1, tests: 1, commit: 1, deploy: 1 };
 
 function nextTask(): Task {
   // The last task of a project is always the deploy: a nice finale.
-  if (P.tasksDone === P.tasksMax - 1 && !P.site.live) return TASKS.deploy();
-  const bag = Object.keys(TASKS).filter((k) => k !== P.last).flatMap((k) => Array<string>(WEIGHTS[k] ?? 1).fill(k));
+  if (cur.tasksDone === cur.tasksMax - 1 && !isLive()) return SHARED.deploy();
+  const [tasks, weights] = cur.kind === "web" ? [TASKS, WEIGHTS] : [TASKS3D, WEIGHTS3D];
+  const bag = Object.keys(tasks).filter((k) => k !== cur.last).flatMap((k) => Array<string>(weights[k] ?? 1).fill(k));
   const k = pick(bag);
-  P.last = k;
-  return TASKS[k]();
+  cur.last = k;
+  return tasks[k]();
 }
 
 /* =========================================================
    Main loop
    ========================================================= */
 
+let lastKind: "web" | "3d" = "3d";
+
 function startProject() {
-  P = newProject();
+  // About one project in three is a 3D one (never two 3D projects in a row).
+  const forced = params.get("mondo") ? "3d" : params.get("tipo"); // ?tipo=3d|web, ?mondo=island|space|ocean|track
+  const want3d = forced ? forced === "3d" : lastKind === "web" && chance(0.4);
+  if (want3d) cur = Q = newProject3D(params.get("mondo"));
+  else cur = P = newProject();
+  lastKind = cur.kind;
   const greet = KID ? `Welcome back **${KID}**!` : "Welcome to **Claude Code**!";
-  const cwd = `/Users/${USER}/progetti/${P.slug}`;
-  store().set({
-    title: `~/progetti/${P.slug} — claude`,
-    mode: null,
-    scene: { emojis: [P.theme.hero, ...P.theme.items.map((i) => i[0])], colors: [P.site.p, P.site.a, "#ffd43b", "#ffffff"] },
-  });
-  store().push({ kind: "welcome", greet, cwd });
+  store().set({ title: `~/progetti/${cur.slug} — claude`, mode: null });
+  store().push({ kind: "welcome", greet, cwd: `/Users/${USER}/progetti/${cur.slug}` });
 }
 
 export async function run() {
   startProject();
   for (;;) {
-    await runTask(taskCreate());
-    while (P.tasksDone < P.tasksMax) {
+    await runTask(cur.kind === "web" ? taskCreate() : task3dCreate());
+    while (cur.tasksDone < cur.tasksMax) {
       await runTask(nextTask());
-      P.tasksDone++;
+      cur.tasksDone++;
     }
-    colleagueMessage(`Progetto ${P.site.title} completato! 🏆`);
+    colleagueMessage(`Progetto ${cur.kind === "web" ? P.site.title : Q.world.title} completato! 🏆`);
     await typePrompt("/clear");
     store().set({ browser: null });
     store().clear();

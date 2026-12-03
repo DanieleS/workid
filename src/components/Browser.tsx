@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import type { Browser as B } from "../store";
+import { Scene3D } from "./Scene3D";
 import { Site } from "./Site";
 import { Window } from "./Window";
 
@@ -35,7 +36,7 @@ export function Browser({ b, z, onFocus, onClose }: { b: B; z: number; onFocus: 
       onClose={onClose}
       titlebar={
         <>
-          <div className="tab">{b.site.hero} {b.site.title}</div>
+          <div className="tab">{b.hero} {b.title}</div>
           <span className="close" data-noclick onPointerDown={(e) => { e.stopPropagation(); onClose(); }}>✕</span>
         </>
       }
@@ -49,7 +50,7 @@ export function Browser({ b, z, onFocus, onClose }: { b: B; z: number; onFocus: 
         <span>☆</span>
       </div>
       <div className="viewport">
-        <Site s={b.site} />
+        {b.view.kind === "web" ? <Site s={b.view.site} /> : <Scene3D key={b.view.key} w={b.view.world} />}
         <AnimatePresence>
           {flash > 0 && (
             <motion.div key={flash} className="hmr" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>

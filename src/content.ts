@@ -120,6 +120,7 @@ export function makeProduct([e, n]: [string, string]): Product {
 }
 
 export interface Project {
+  kind: "web";
   theme: Theme;
   stack: Stack;
   slug: string;
@@ -136,6 +137,7 @@ export function newProject(): Project {
   const [font, fontName] = pick(FONTS);
   const items = shuffle(theme.items);
   return {
+    kind: "web",
     theme,
     stack: pick(STACKS),
     slug: slugify(theme.name),

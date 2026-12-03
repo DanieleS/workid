@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { Browser } from "./components/Browser";
 import { Dock, Effects, LevelUp, MenuBar, Toasts } from "./components/Chrome";
 import { Terminal } from "./components/Terminal";
-import { Wallpaper3D } from "./components/Wallpaper3D";
 import { KID, run } from "./engine";
 import { goFullscreen, isWaiting, lastInput, poke } from "./input";
 import { sound } from "./sound";
@@ -55,7 +54,6 @@ export function App() {
 
   return (
     <div className={`desktop ${idle ? "idle" : ""}`}>
-      <Wallpaper3D />
       <MenuBar />
       {started && (
         <>
